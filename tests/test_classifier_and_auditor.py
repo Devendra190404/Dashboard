@@ -14,6 +14,7 @@ from app.agents.auditor_agent import (
     canonicalize_ipo_name,
     clean_ipo_display_name,
     find_matching_ipo,
+    is_generic_ipo_name,
     match_existing_ipo,
     normalize_for_quote_match,
     parse_passive_audit_payload,
@@ -643,6 +644,57 @@ def test_passive_audit_normalizes_case_and_repairs_bad_payload() -> None:
     assert len(fake.calls) == 2
     assert [item.signal.telegram_message_id for item in result.accepted] == [70]
     assert result.rejected == []
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "Unspecified IPO",
+        "Unknown",
+        "SME IPOs",
+        "All 3 IPO",
+        "IPO",
+        "Both SME IPO",
+        "Unnamed",
+        "   ",
+        "N/A",
+        "All IPOs",
+    ],
+)
+def test_is_generic_ipo_name_detects_placeholders(name: str) -> None:
+    assert is_generic_ipo_name(name) is True
+
+
+@pytest.mark.parametrize(
+    "name",
+    ["Silver Stone", "ABC Technologies", "TMC Transformers", "Sillverton", "Oyo Hotels"],
+)
+def test_is_generic_ipo_name_keeps_real_company_names(name: str) -> None:
+    assert is_generic_ipo_name(name) is False
+
+
+def test_generic_ipo_name_is_rejected_before_passive_audit_llm() -> None:
+    m1 = make_message(80, "Applying from all accounts in this IPO.", hours=1)
+    fake = RecordingLLM(lambda *_: {"verdicts": []})
+    result = audit_signals(
+        [
+            make_signal(
+                80,
+                "APPLY",
+                "Applying from all accounts in this IPO.",
+                name="Unspecified IPO",
+            )
+        ],
+        [m1],
+        llm_client=fake,
+        settings=make_settings(),
+    )
+    assert fake.calls == []
+    assert result.accepted == []
+    assert len(result.rejected) == 1
+    assert result.rejected[0].hallucination is True
+    assert result.rejected[0].auditor_verdict.startswith("HALLUCINATION_REJECTED")
+    assert result.signals_rejected == 1
 
 
 def test_noise_is_ignored_and_non_apply_signals_need_no_llm() -> None:

@@ -42,6 +42,49 @@ logger = logging.getLogger(__name__)
 ENTITY_MATCH_THRESHOLD = 86.0
 _SENTENCE_WS = re.compile(r"\s+")
 _NON_WORD = re.compile(r"[^\w\s]+", flags=re.UNICODE)
+_GENERIC_IPO_NAME_TOKENS = frozenset(
+    {
+        "a",
+        "all",
+        "board",
+        "both",
+        "companies",
+        "company",
+        "ipo",
+        "ipos",
+        "main",
+        "mainboard",
+        "na",
+        "n",
+        "none",
+        "null",
+        "sme",
+        "the",
+        "these",
+        "this",
+        "unknown",
+        "unnamed",
+        "unspecified",
+    }
+)
+
+
+def is_generic_ipo_name(raw_name: str | None) -> bool:
+    """True when a name does not identify a specific company.
+
+    Rejects placeholders and generic labels such as "Unspecified IPO",
+    "Unknown", "SME IPOs", "All 3 IPO" or "IPO" so they never create junk
+    dashboard entities.
+    """
+
+    normalized = unicodedata.normalize("NFKC", raw_name or "").casefold()
+    tokens = re.findall(r"[a-z0-9]+", normalized)
+    meaningful = [
+        token
+        for token in tokens
+        if token not in _GENERIC_IPO_NAME_TOKENS and not token.isdigit()
+    ]
+    return not meaningful
 
 
 class PassiveAuditResponseError(RuntimeError):
@@ -405,6 +448,26 @@ def audit_signals(
     for signal in signals:
         if signal.decision == "NOISE":
             # Classifier noise is routine, not a hallucination rejection.
+            continue
+        if is_generic_ipo_name(signal.ipo_name_raw):
+            logger.warning(
+                "Rejected signal for message %s with non-specific IPO name %r",
+                signal.telegram_message_id,
+                signal.ipo_name_raw,
+            )
+            rejected.append(
+                RejectedSignal(
+                    signal=signal,
+                    reason=(
+                        f"ipo_name_raw {signal.ipo_name_raw!r} does not identify a "
+                        "specific IPO company"
+                    ),
+                    auditor_verdict=(
+                        "HALLUCINATION_REJECTED: non-specific or unspecified IPO name"
+                    ),
+                    hallucination=True,
+                )
+            )
             continue
         message = messages_by_id.get(signal.telegram_message_id)
         if message is None:
