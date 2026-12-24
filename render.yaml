@@ -1,0 +1,51 @@
+# Render Blueprint - $0/month deployment.
+# One free web service. No Render Cron Jobs, no Render Postgres, no paid add-ons.
+# The database is Neon free PostgreSQL (set DATABASE_URL in the Render dashboard);
+# the scheduler is GitHub Actions (.github/workflows/daily_3pm_ist_sync.yml).
+services:
+  - type: web
+    name: ipo-telegram-dashboard
+    runtime: python
+    plan: free
+    region: singapore
+    branch: main
+    autoDeploy: true
+    healthCheckPath: /health
+    buildCommand: pip install --upgrade pip && pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT --workers 1
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.7"
+      # Neon free PostgreSQL connection string (keep sslmode=require).
+      - key: DATABASE_URL
+        sync: false
+      # Telethon StringSession credentials (generate with scripts/generate_session.py).
+      - key: TELEGRAM_API_ID
+        sync: false
+      - key: TELEGRAM_API_HASH
+        sync: false
+      - key: TELEGRAM_STRING_SESSION
+        sync: false
+      - key: TELEGRAM_CHANNEL
+        sync: false
+      # OpenAI-compatible free-tier LLM endpoint.
+      - key: LLM_API_KEY
+        sync: false
+      - key: LLM_BASE_URL
+        value: https://generativelanguage.googleapis.com/v1beta/openai/
+      - key: LLM_MODEL
+        value: gemini-3.5-flash-lite
+      - key: LLM_REQUEST_DELAY_SECONDS
+        value: "4.0"
+      # Shared secret required by POST /api/cron/daily-sync and the Sync Now modal.
+      - key: CRON_SECRET
+        sync: false
+      # Optional tuning knobs (defaults shown).
+      - key: TELEGRAM_BOOTSTRAP_DAYS
+        value: "7"
+      - key: TELEGRAM_REPLY_DEPTH
+        value: "3"
+      - key: DASHBOARD_ACTIVE_APPLY_DAYS
+        value: "14"
+      - key: PIPELINE_LOCK_STALE_MINUTES
+        value: "15"

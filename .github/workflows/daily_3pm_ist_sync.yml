@@ -1,0 +1,115 @@
+name: Daily IPO Sync (3:00 PM IST)
+
+# 09:20 UTC = 2:50 PM IST. GitHub schedule queues can start a few minutes
+# late; the job first wakes Render (free instances sleep after ~15 minutes
+# idle) and then triggers the sync so Agents 1-4 run around 3:00 PM IST.
+on:
+  schedule:
+    - cron: "20 9 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: daily-ipo-sync
+  cancel-in-progress: false
+
+jobs:
+  trigger-daily-sync:
+    name: Wake Render and POST /api/cron/daily-sync
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      RENDER_APP_URL: ${{ secrets.RENDER_APP_URL }}
+      CRON_SECRET: ${{ secrets.CRON_SECRET }}
+    steps:
+      - name: Validate repository secrets
+        shell: bash
+        run: |
+          set -euo pipefail
+          : "${RENDER_APP_URL:?Missing GitHub repository secret RENDER_APP_URL (e.g. https://ipo-telegram-dashboard.onrender.com)}"
+          : "${CRON_SECRET:?Missing GitHub repository secret CRON_SECRET (must equal the CRON_SECRET env var on Render)}"
+          RENDER_APP_URL="${RENDER_APP_URL%/}"
+          if [[ ! "${RENDER_APP_URL}" =~ ^https?:// ]]; then
+            echo "::error::RENDER_APP_URL must start with http:// or https://"
+            exit 1
+          fi
+          echo "::add-mask::${CRON_SECRET}"
+          echo "RENDER_APP_URL=${RENDER_APP_URL}" >> "${GITHUB_ENV}"
+          echo "Target: ${RENDER_APP_URL}"
+
+      - name: Wake Render service (GET /health, up to 12 attempts, 10s apart)
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "Waking ${RENDER_APP_URL}/health ..."
+          for attempt in $(seq 1 12); do
+            code="$(curl -sS -o /tmp/health.json -w '%{http_code}' --max-time 30 "${RENDER_APP_URL}/health" || true)"
+            code="${code:-000}"
+            body="$(cat /tmp/health.json 2>/dev/null || true)"
+            echo "Attempt ${attempt}/12: HTTP ${code} ${body}"
+            if [ "${code}" = "200" ] && echo "${body}" | grep -Eq '"status"[[:space:]]*:[[:space:]]*"ok"'; then
+              echo "Service is awake and healthy."
+              exit 0
+            fi
+            if [ "${attempt}" -lt 12 ]; then
+              sleep 10
+            fi
+          done
+          echo "::error::Render service did not become healthy at ${RENDER_APP_URL}/health after 12 attempts (~2-3 minutes). Check the Render service status and URL secret."
+          exit 1
+
+      - name: Trigger daily sync (POST /api/cron/daily-sync, max 240s)
+        shell: bash
+        run: |
+          set -euo pipefail
+          body_file="${RUNNER_TEMP}/daily-sync-response.json"
+          curl_exit=0
+          http_code="$(curl -sS --max-time 240 -o "${body_file}" -w '%{http_code}' \
+            -X POST "${RENDER_APP_URL}/api/cron/daily-sync" \
+            -H "Authorization: Bearer ${CRON_SECRET}" \
+            -H "Accept: application/json" \
+            -H "Content-Type: application/json" \
+            --data '{}')" || curl_exit=$?
+          http_code="${http_code:-000}"
+
+          echo "HTTP ${http_code} (curl exit ${curl_exit})"
+          echo "Response body:"
+          cat "${body_file}" 2>/dev/null || true
+          echo
+
+          if [ "${curl_exit}" -ne 0 ]; then
+            if [ "${curl_exit}" -eq 28 ]; then
+              echo "::error::Daily sync timed out after --max-time 240 seconds (curl exit 28). The pipeline may still be running on Render; check ${RENDER_APP_URL}/logs."
+            else
+              echo "::error::curl failed with exit ${curl_exit} calling POST ${RENDER_APP_URL}/api/cron/daily-sync."
+            fi
+            exit 1
+          fi
+
+          if [ "${http_code}" -lt 200 ] || [ "${http_code}" -ge 300 ]; then
+            case "${http_code}" in
+              401) reason="Unauthorized - CRON_SECRET in GitHub does not match Render." ;;
+              409) reason="Conflict - another sync is already running." ;;
+              500) reason="Server error - pipeline run failed; see error_message above and ${RENDER_APP_URL}/logs." ;;
+              503) reason="Service unavailable - CRON_SECRET may be missing on Render." ;;
+              *) reason="Unexpected non-2xx response." ;;
+            esac
+            echo "::error::Daily sync failed with HTTP ${http_code}: ${reason}"
+            exit 1
+          fi
+
+          echo "Daily sync succeeded (HTTP ${http_code})."
+
+      - name: Publish job summary
+        if: always()
+        shell: bash
+        run: |
+          {
+            echo "### Daily IPO sync"
+            echo ""
+            echo "- Target: \`${RENDER_APP_URL}\`"
+            echo "- Triggered at: \`$(date -u '+%Y-%m-%d %H:%M:%S UTC')\` (\`$(TZ=Asia/Kolkata date '+%Y-%m-%d %H:%M:%S IST')\`)"
+            echo "- Result: see step logs above; pipeline history is on \`/logs\`."
+          } >> "${GITHUB_STEP_SUMMARY}"

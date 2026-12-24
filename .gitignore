@@ -1,0 +1,28 @@
+# Secrets / local config
+.env
+.env.local
+
+# Local database and exports
+*.db
+*.sqlite
+*.sqlite3
+ChatExport_*/
+result.json
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# OS / editors
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
