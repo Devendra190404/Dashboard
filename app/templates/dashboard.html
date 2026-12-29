@@ -8,7 +8,7 @@
 {% endblock %}
 
 {% block content %}
-<div class="space-y-4" x-effect="tab + '|' + search + '|' + showOlder; setTimeout(() => refreshVisibleCount(), 0)">
+<div class="space-y-5" x-effect="tab + '|' + search + '|' + showOlder; setTimeout(() => refreshVisibleCount(), 0)">
 
   <!-- Mobile last-updated line -->
   <div class="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400 sm:hidden">
@@ -16,31 +16,89 @@
   </div>
 
   {% if latest_run and latest_run.status == 'FAILED' %}
-  <div class="rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs text-rose-800 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-200">
-    The last sync did not complete. Click <button type="button" @click="triggerSync()" class="font-medium underline underline-offset-2">Sync</button> to retry.
+  <div class="rounded-lg border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs text-rose-800 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-200">
+    The last sync did not complete. Click <button type="button" @click="triggerSync()" class="font-semibold underline underline-offset-2">Sync</button> to retry.
   </div>
   {% elif latest_run and latest_run.status == 'PARTIAL' %}
-  <div class="rounded-lg border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200">
-    The last sync finished partially. Click <button type="button" @click="triggerSync()" class="font-medium underline underline-offset-2">Sync</button> to finish updating.
+  <div class="rounded-lg border border-amber-200 bg-amber-50 px-4 py-2.5 text-xs text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200">
+    The last sync finished partially. Click <button type="button" @click="triggerSync()" class="font-semibold underline underline-offset-2">Sync</button> to finish updating.
   </div>
   {% endif %}
 
+  <!-- 3 clickable summary cards -->
+  <section class="grid grid-cols-3 gap-3 sm:gap-4" aria-label="IPO call summary">
+    <button type="button" @click="tab = 'APPLY'"
+            :class="tab === 'APPLY' ? 'border-emerald-500/60 ring-1 ring-emerald-500/30 bg-white dark:bg-[#161c25]' : 'border-slate-200 bg-white hover:border-slate-300 dark:border-[#242b36] dark:bg-[#141921] dark:hover:border-[#343e4e]'"
+            class="group flex flex-col justify-between rounded-xl border p-3.5 text-left shadow-sm transition sm:p-4">
+      <div class="flex items-center justify-between gap-2">
+        <span class="text-xs font-medium text-slate-600 dark:text-slate-400">Apply</span>
+        <span class="flex h-7 w-7 items-center justify-center rounded-lg bg-emerald-50 text-emerald-600 dark:bg-emerald-500/10 dark:text-emerald-400">
+          <svg viewBox="0 0 24 24" class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"></path></svg>
+        </span>
+      </div>
+      <div class="mt-2.5 flex items-baseline gap-2">
+        <span class="text-2xl font-bold tabular-nums text-slate-900 dark:text-white sm:text-3xl" x-text="showOlder ? '{{ counts.APPLY }}' : '{{ recent_counts.APPLY }}'">{{ recent_counts.APPLY }}</span>
+        <span class="hidden text-xs text-slate-500 dark:text-slate-400 sm:inline">active calls</span>
+      </div>
+    </button>
+
+    <button type="button" @click="tab = 'WATCH'"
+            :class="tab === 'WATCH' ? 'border-amber-500/60 ring-1 ring-amber-500/30 bg-white dark:bg-[#161c25]' : 'border-slate-200 bg-white hover:border-slate-300 dark:border-[#242b36] dark:bg-[#141921] dark:hover:border-[#343e4e]'"
+            class="group flex flex-col justify-between rounded-xl border p-3.5 text-left shadow-sm transition sm:p-4">
+      <div class="flex items-center justify-between gap-2">
+        <span class="text-xs font-medium text-slate-600 dark:text-slate-400">Watch</span>
+        <span class="flex h-7 w-7 items-center justify-center rounded-lg bg-amber-50 text-amber-600 dark:bg-amber-500/10 dark:text-amber-400">
+          <svg viewBox="0 0 24 24" class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path></svg>
+        </span>
+      </div>
+      <div class="mt-2.5 flex items-baseline gap-2">
+        <span class="text-2xl font-bold tabular-nums text-slate-900 dark:text-white sm:text-3xl" x-text="showOlder ? '{{ counts.WATCH }}' : '{{ recent_counts.WATCH }}'">{{ recent_counts.WATCH }}</span>
+        <span class="hidden text-xs text-slate-500 dark:text-slate-400 sm:inline">on hold</span>
+      </div>
+    </button>
+
+    <button type="button" @click="tab = 'AVOID'"
+            :class="tab === 'AVOID' ? 'border-rose-500/60 ring-1 ring-rose-500/30 bg-white dark:bg-[#161c25]' : 'border-slate-200 bg-white hover:border-slate-300 dark:border-[#242b36] dark:bg-[#141921] dark:hover:border-[#343e4e]'"
+            class="group flex flex-col justify-between rounded-xl border p-3.5 text-left shadow-sm transition sm:p-4">
+      <div class="flex items-center justify-between gap-2">
+        <span class="text-xs font-medium text-slate-600 dark:text-slate-400">Avoid</span>
+        <span class="flex h-7 w-7 items-center justify-center rounded-lg bg-rose-50 text-rose-600 dark:bg-rose-500/10 dark:text-rose-400">
+          <svg viewBox="0 0 24 24" class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg>
+        </span>
+      </div>
+      <div class="mt-2.5 flex items-baseline gap-2">
+        <span class="text-2xl font-bold tabular-nums text-slate-900 dark:text-white sm:text-3xl" x-text="showOlder ? '{{ counts.AVOID }}' : '{{ recent_counts.AVOID }}'">{{ recent_counts.AVOID }}</span>
+        <span class="hidden text-xs text-slate-500 dark:text-slate-400 sm:inline">passing</span>
+      </div>
+    </button>
+  </section>
+
   <!-- Filter tabs + search -->
   <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-    <div class="inline-flex w-fit items-center gap-1 rounded-lg border border-slate-200 bg-white p-1 dark:border-[#242b36] dark:bg-[#151a22]" role="tablist" aria-label="Filter calls by status">
-      {% for tab_key, tab_label, recent_n, all_n in [
-        ('APPLY', 'Apply', recent_counts.APPLY, counts.APPLY),
-        ('WATCH', 'Watch', recent_counts.WATCH, counts.WATCH),
-        ('AVOID', 'Avoid', recent_counts.AVOID, counts.AVOID),
-        ('ALL', 'All', recent_counts.ALL, counts.ALL)
-      ] %}
-      <button type="button" role="tab" :aria-selected="(tab === '{{ tab_key }}').toString()" @click="tab = '{{ tab_key }}'"
-              :class="tab === '{{ tab_key }}' ? 'bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900' : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100'"
-              class="inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500">
-        <span>{{ tab_label }}</span>
-        <span class="tabular-nums opacity-70" x-text="showOlder ? '{{ all_n }}' : '{{ recent_n }}'">{{ recent_n }}</span>
+    <div class="flex flex-wrap items-center gap-3">
+      <div class="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white p-1 shadow-sm dark:border-[#242b36] dark:bg-[#141921]" role="tablist" aria-label="Filter calls by status">
+        {% for tab_key, tab_label, recent_n, all_n in [
+          ('APPLY', 'Apply', recent_counts.APPLY, counts.APPLY),
+          ('WATCH', 'Watch', recent_counts.WATCH, counts.WATCH),
+          ('AVOID', 'Avoid', recent_counts.AVOID, counts.AVOID),
+          ('ALL', 'All', recent_counts.ALL, counts.ALL)
+        ] %}
+        <button type="button" role="tab" :aria-selected="(tab === '{{ tab_key }}').toString()" @click="tab = '{{ tab_key }}'"
+                :class="tab === '{{ tab_key }}' ? 'bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900' : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100'"
+                class="inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500">
+          <span>{{ tab_label }}</span>
+          <span class="tabular-nums opacity-70" x-text="showOlder ? '{{ all_n }}' : '{{ recent_n }}'">{{ recent_n }}</span>
+        </button>
+        {% endfor %}
+      </div>
+
+      {% if older_count > 0 %}
+      <button type="button" x-show="search.trim().length === 0" @click="showOlder = !showOlder"
+              class="text-xs font-medium text-slate-500 underline decoration-slate-300 underline-offset-2 transition hover:text-slate-900 dark:text-slate-400 dark:decoration-slate-600 dark:hover:text-slate-100">
+        <span x-show="!showOlder">Show older ({{ older_count }})</span>
+        <span x-show="showOlder" x-cloak>Last {{ recent_days }} days only</span>
       </button>
-      {% endfor %}
+      {% endif %}
     </div>
 
     <div class="relative w-full sm:w-64">
@@ -51,7 +109,7 @@
       </svg>
       <input id="ipo-search" type="search" x-model="search" autocomplete="off" spellcheck="false"
              placeholder="Search IPO..."
-             class="h-9 w-full rounded-lg border border-slate-200 bg-white pl-8 pr-8 text-xs text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-slate-400 dark:border-[#242b36] dark:bg-[#151a22] dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-[#3c4657]">
+             class="h-9 w-full rounded-lg border border-slate-200 bg-white pl-8 pr-8 text-xs text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 focus:border-slate-400 dark:border-[#242b36] dark:bg-[#141921] dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-[#3c4657]">
       <button type="button" x-show="search.length > 0" x-cloak @click="search = ''"
               class="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
               aria-label="Clear search">
@@ -60,103 +118,90 @@
     </div>
   </div>
 
-  <!-- Quiet recency toggle (only rendered when older calls exist) -->
-  {% if older_count > 0 %}
-  <div class="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
-    <span x-show="!showOlder && search.trim().length === 0">Showing calls from the last {{ recent_days }} days</span>
-    <span x-show="showOlder && search.trim().length === 0" x-cloak>Showing all calls including older entries</span>
-    <span x-show="search.trim().length > 0" x-cloak>Searching across all calls</span>
-
-    <button type="button" x-show="search.trim().length === 0" @click="showOlder = !showOlder"
-            class="font-medium text-slate-700 underline decoration-slate-300 underline-offset-2 hover:text-slate-950 dark:text-slate-300 dark:decoration-slate-600 dark:hover:text-white">
-      <span x-show="!showOlder">Show older ({{ older_count }})</span>
-      <span x-show="showOlder" x-cloak>Hide older</span>
-    </button>
-  </div>
-  {% endif %}
-
-  <!-- Clean list of IPO calls -->
-  <div class="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-[#242b36] dark:bg-[#151a22]">
-    <div class="divide-y divide-slate-200 dark:divide-[#242b36]">
-      {% for decision in decisions %}
-        {% set status = decision.current_status %}
-        {% if status == 'APPLY' %}
-          {% set badge_class = 'bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-200 dark:bg-emerald-500/10 dark:text-emerald-400 dark:ring-emerald-500/25' %}
-          {% set status_label = 'Apply' %}
-        {% elif status == 'WATCH' %}
-          {% set badge_class = 'bg-amber-50 text-amber-700 ring-1 ring-inset ring-amber-200 dark:bg-amber-500/10 dark:text-amber-400 dark:ring-amber-500/25' %}
-          {% set status_label = 'Watch' %}
-        {% else %}
-          {% set badge_class = 'bg-rose-50 text-rose-700 ring-1 ring-inset ring-rose-200 dark:bg-rose-500/10 dark:text-rose-400 dark:ring-rose-500/25' %}
-          {% set status_label = 'Avoid' %}
-        {% endif %}
-
-        <article id="ipo-{{ decision.id }}"
-                 data-ipo-card
-                 data-status="{{ status }}"
-                 data-recent="{{ '1' if decision.is_recent else '0' }}"
-                 data-search="{{ decision.ipo_name }} {{ decision.canonical_slug }} {{ decision.segment }} {{ decision.application_category or '' }}"
-                 x-show="cardVisible($el)" x-cloak
-                 class="px-4 py-4 transition hover:bg-slate-50/70 dark:hover:bg-[#1a202a] sm:px-5">
-          <div class="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
-            <div class="min-w-0 flex-1">
-              <div class="flex flex-wrap items-center gap-2">
-                <h2 class="text-[15px] font-semibold text-slate-900 dark:text-slate-100">{{ decision.ipo_name }}</h2>
-                <span class="inline-flex items-center rounded px-2 py-0.5 text-[11px] font-semibold {{ badge_class }}">{{ status_label }}</span>
-                {% if decision.segment == 'MAINBOARD' %}
-                  <span class="text-xs text-slate-500 dark:text-slate-400">Mainboard</span>
-                {% elif decision.segment == 'SME' %}
-                  <span class="text-xs text-slate-500 dark:text-slate-400">SME</span>
-                {% endif %}
-                {% if decision.application_category %}
-                  <span class="rounded bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600 dark:bg-[#222936] dark:text-slate-300">{{ decision.application_category }}</span>
-                {% endif %}
-              </div>
-
-              <p class="mt-1.5 text-sm leading-relaxed text-slate-600 dark:text-slate-300">
-                {{ decision.latest_rationale }}
-              </p>
-
-              {% if decision.history %}
-              <details class="group mt-2.5">
-                <summary class="inline-flex cursor-pointer list-none items-center gap-1 text-xs font-medium text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200">
-                  <span>Previous update{{ '' if decision.history_count == 1 else 's' }} ({{ decision.history_count }})</span>
-                  <svg viewBox="0 0 24 24" class="h-3.5 w-3.5 transition-transform group-open:rotate-180" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg>
-                </summary>
-                <ul class="mt-2 space-y-2 border-l border-slate-200 pl-3 dark:border-[#2c3442]">
-                  {% for event in decision.history %}
-                  <li class="text-xs leading-relaxed text-slate-500 dark:text-slate-400">
-                    <span class="font-medium text-slate-700 dark:text-slate-300">{{ event.decision|capitalize }}</span>
-                    <span class="mx-1 text-slate-300 dark:text-slate-600">·</span>
-                    <span>{{ event.posted_at_ist }}</span>
-                    <span class="mx-1 text-slate-300 dark:text-slate-600">—</span>
-                    <span>{{ event.rationale }}</span>
-                  </li>
-                  {% endfor %}
-                </ul>
-              </details>
-              {% endif %}
-            </div>
-
-            <time class="shrink-0 text-xs text-slate-400 dark:text-slate-500 sm:pt-0.5">{{ decision.last_updated_at_ist }}</time>
-          </div>
-        </article>
-      {% endfor %}
-    </div>
-
-    <!-- Empty state -->
-    <div x-show="visibleCount === 0" x-cloak class="px-6 py-12 text-center">
-      {% if counts.ALL == 0 %}
-        <p class="text-sm font-medium text-slate-800 dark:text-slate-200">No IPO calls yet</p>
-        <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">Click Sync in the top right to check for the latest updates.</p>
+  <!-- 2-column responsive card grid -->
+  <div class="grid grid-cols-1 gap-3.5 md:grid-cols-2">
+    {% for decision in decisions %}
+      {% set status = decision.current_status %}
+      {% if status == 'APPLY' %}
+        {% set accent_border = 'border-l-emerald-500' %}
+        {% set badge_class = 'bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-200 dark:bg-emerald-500/10 dark:text-emerald-400 dark:ring-emerald-500/25' %}
+        {% set status_label = 'Apply' %}
+      {% elif status == 'WATCH' %}
+        {% set accent_border = 'border-l-amber-500' %}
+        {% set badge_class = 'bg-amber-50 text-amber-700 ring-1 ring-inset ring-amber-200 dark:bg-amber-500/10 dark:text-amber-400 dark:ring-amber-500/25' %}
+        {% set status_label = 'Watch' %}
       {% else %}
-        <p class="text-sm font-medium text-slate-800 dark:text-slate-200">No matching calls in this view</p>
-        <button type="button" @click="tab = 'ALL'; search = ''; showOlder = true; setTimeout(() => refreshVisibleCount(), 0)"
-                class="mt-3 rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-[#2f3744] dark:bg-[#1a202a] dark:text-slate-200 dark:hover:bg-[#232b38]">
-          Show all calls
-        </button>
+        {% set accent_border = 'border-l-rose-500' %}
+        {% set badge_class = 'bg-rose-50 text-rose-700 ring-1 ring-inset ring-rose-200 dark:bg-rose-500/10 dark:text-rose-400 dark:ring-rose-500/25' %}
+        {% set status_label = 'Avoid' %}
       {% endif %}
-    </div>
+
+      <article id="ipo-{{ decision.id }}"
+               data-ipo-card
+               data-status="{{ status }}"
+               data-recent="{{ '1' if decision.is_recent else '0' }}"
+               data-search="{{ decision.ipo_name }} {{ decision.canonical_slug }} {{ decision.segment }} {{ decision.application_category or '' }}"
+               x-show="cardVisible($el)" x-cloak
+               class="flex flex-col justify-between rounded-xl border border-l-[3px] border-slate-200 {{ accent_border }} bg-white p-4 shadow-sm transition hover:border-slate-300 hover:shadow dark:border-[#242b36] dark:bg-[#141921] dark:hover:border-[#343e4e] sm:p-5">
+        <div>
+          <div class="flex items-start justify-between gap-3">
+            <h2 class="text-[15.5px] font-semibold leading-snug text-slate-900 dark:text-white">{{ decision.ipo_name }}</h2>
+            <time class="shrink-0 rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-500 dark:bg-[#1e2530] dark:text-slate-400">{{ decision.last_updated_at_ist }}</time>
+          </div>
+
+          <div class="mt-2.5 flex flex-wrap items-center gap-1.5">
+            <span class="inline-flex items-center rounded-md px-2 py-0.5 text-[11px] font-semibold {{ badge_class }}">{{ status_label }}</span>
+            {% if decision.segment == 'MAINBOARD' %}
+              <span class="inline-flex items-center rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600 dark:bg-[#1e2530] dark:text-slate-300">Mainboard</span>
+            {% elif decision.segment == 'SME' %}
+              <span class="inline-flex items-center rounded-md bg-violet-50 px-2 py-0.5 text-[11px] font-medium text-violet-700 ring-1 ring-inset ring-violet-200 dark:bg-violet-500/10 dark:text-violet-300 dark:ring-violet-500/20">SME</span>
+            {% endif %}
+            {% if decision.application_category %}
+              <span class="inline-flex items-center rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] font-medium text-slate-700 dark:border-[#2c3543] dark:bg-[#1b222d] dark:text-slate-200">{{ decision.application_category }}</span>
+            {% endif %}
+          </div>
+
+          <p class="mt-3 text-[13.5px] leading-relaxed text-slate-700 dark:text-slate-200">
+            {{ decision.latest_rationale }}
+          </p>
+        </div>
+
+        {% if decision.history %}
+        <details class="group mt-4 border-t border-slate-100 pt-3 dark:border-[#212833]">
+          <summary class="flex cursor-pointer list-none items-center justify-between text-xs font-medium text-slate-500 transition hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200">
+            <span>Previous update{{ '' if decision.history_count == 1 else 's' }} ({{ decision.history_count }})</span>
+            <svg viewBox="0 0 24 24" class="h-3.5 w-3.5 transition-transform group-open:rotate-180" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg>
+          </summary>
+          <ul class="mt-2.5 space-y-2 border-l-2 border-slate-200 pl-3 dark:border-[#2a3341]">
+            {% for event in decision.history %}
+            <li class="text-xs leading-relaxed text-slate-500 dark:text-slate-400">
+              <div class="flex items-center gap-1.5 font-medium text-slate-700 dark:text-slate-300">
+                <span>{{ event.decision|capitalize }}</span>
+                <span class="text-slate-300 dark:text-slate-600">·</span>
+                <span class="font-normal text-slate-400 dark:text-slate-500">{{ event.posted_at_ist }}</span>
+              </div>
+              <p class="mt-0.5">{{ event.rationale }}</p>
+            </li>
+            {% endfor %}
+          </ul>
+        </details>
+        {% endif %}
+      </article>
+    {% endfor %}
+  </div>
+
+  <!-- Empty state -->
+  <div x-show="visibleCount === 0" x-cloak class="rounded-xl border border-dashed border-slate-300 bg-white px-6 py-12 text-center dark:border-[#2a313d] dark:bg-[#141921]">
+    {% if counts.ALL == 0 %}
+      <p class="text-sm font-medium text-slate-800 dark:text-slate-200">No IPO calls yet</p>
+      <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">Click Sync in the top right to check for the latest updates.</p>
+    {% else %}
+      <p class="text-sm font-medium text-slate-800 dark:text-slate-200">No matching calls in this view</p>
+      <button type="button" @click="tab = 'ALL'; search = ''; showOlder = true; setTimeout(() => refreshVisibleCount(), 0)"
+              class="mt-3 rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-[#2f3744] dark:bg-[#1a202a] dark:text-slate-200 dark:hover:bg-[#232b38]">
+        Show all calls
+      </button>
+    {% endif %}
   </div>
 </div>
 {% endblock %}

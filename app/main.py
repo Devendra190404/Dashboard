@@ -111,32 +111,63 @@ _EMOJI_RE = re.compile(
 )
 _WHITESPACE_RE = re.compile(r"\s+")
 _META_PREFIX_PATTERNS = (
+    # "The author explicitly states (that) (they) ..."
     re.compile(
         r"^(?:the\s+)?(?:channel\s+)?(?:author|admin|owner|poster)\s+"
-        r"(?:explicitly\s+)?(?:commits?\s+to|plans?\s+to|intends?\s+to|"
-        r"decides?\s+to|is\s+going\s+to|will|states?\s+that\s+they\s+(?:are|will))\s+",
+        r"(?:explicitly\s+|clearly\s+)?(?:states?|stated?|says?|said|confirms?|confirmed?|"
+        r"mentions?|mentioned?|notes?|noted?|indicates?|indicated?|shares?|shared?|"
+        r"expresses?|expressed?|announces?|announced?|updates?|updated?|reports?|reported?)"
+        r"(?:\s+that)?\s+",
         flags=re.IGNORECASE,
     ),
+    # "The author commits to / plans to / intends to / chooses to / opts to ..."
     re.compile(
         r"^(?:the\s+)?(?:channel\s+)?(?:author|admin|owner|poster)\s+"
-        r"(?:says?|stated?|mentioned?|noted?|confirmed?|shared?|indicated?|expressed?)"
-        r"(?:\s+that(?:\s+they(?:\s+are|\s+will)?)?)?\s+",
+        r"(?:explicitly\s+|clearly\s+)?(?:commits?\s+to|committed\s+to|plans?\s+to|"
+        r"planned\s+to|intends?\s+to|decides?\s+to|is\s+planning\s+to|is\s+going\s+to)\s+",
+        flags=re.IGNORECASE,
+    ),
+    # "The author is / will / has / decided / applied / avoided ..."
+    re.compile(
+        r"^(?:the\s+)?(?:channel\s+)?(?:author|admin|owner|poster)\s+",
         flags=re.IGNORECASE,
     ),
     re.compile(
-        r"^(?:the\s+)?(?:channel\s+)?(?:author|admin|owner|poster)\s+(?:is|has)\s+",
+        r"^(?:the\s+)?(?:telegram\s+)?message\s+(?:explicitly\s+)?(?:states?|confirms?|indicates?|says?)"
+        r"(?:\s+that)?\s+",
         flags=re.IGNORECASE,
     ),
-    re.compile(r"^(?:the\s+)?message\s+(?:states?|confirms?|indicates?)\s+(?:that\s+)?", flags=re.IGNORECASE),
 )
 _META_IN_TEXT_RE = re.compile(
     r"\b(?:in\s+this\s+)?(?:telegram\s+)?(?:message|post|channel)\b",
     flags=re.IGNORECASE,
 )
+_BARE_AUTHOR_RE = re.compile(
+    r"\b(?:the\s+)?(?:channel\s+)?(?:author|admin|owner|poster)(?:'s)?\b",
+    flags=re.IGNORECASE,
+)
+_GERUND_START_RE = re.compile(
+    r"^(?:not\s+)?(?:applying|avoiding|skipping|waiting|watching|passing|holding|"
+    r"leaning|considering|planning|expecting|tracking|looking|going|putting|submitting)\b",
+    flags=re.IGNORECASE,
+)
+_VERB_FIRST_PERSON_MAP = (
+    (re.compile(r"^(?:is)\s+", flags=re.IGNORECASE), "I am "),
+    (re.compile(r"^(?:was)\s+", flags=re.IGNORECASE), "I was "),
+    (re.compile(r"^(?:has)\s+", flags=re.IGNORECASE), "I have "),
+    (re.compile(r"^(?:will)\s+", flags=re.IGNORECASE), "I will "),
+    (re.compile(r"^(?:would)\s+", flags=re.IGNORECASE), "I would "),
+    (re.compile(r"^(?:plans)\s+", flags=re.IGNORECASE), "I plan "),
+    (re.compile(r"^(?:avoids)\s+", flags=re.IGNORECASE), "I am avoiding "),
+    (re.compile(r"^(?:skips)\s+", flags=re.IGNORECASE), "I am skipping "),
+    (re.compile(r"^(?:watches)\s+", flags=re.IGNORECASE), "I am watching "),
+    (re.compile(r"^(?:waits)\s+", flags=re.IGNORECASE), "I am waiting "),
+    (re.compile(r"^(?:applied|avoided|skipped|passed|decided|opted|chose|preferred|stayed|remained|submitted|withdrew|changed|updated)\b", flags=re.IGNORECASE), lambda m: f"I {m.group(0).lower()}"),
+)
 _DECISION_FALLBACK_SUMMARIES = {
-    "APPLY": "Recommended to apply based on current assessment.",
-    "WATCH": "On watch pending further subscription or market data.",
-    "AVOID": "Passing on this issue based on current assessment.",
+    "APPLY": "I am applying for this IPO.",
+    "WATCH": "I am watching this IPO and waiting for more data before deciding.",
+    "AVOID": "I am avoiding this IPO.",
 }
 MAX_CARD_HISTORY_ITEMS = 2
 DASHBOARD_RECENT_DAYS = 30
@@ -151,25 +182,87 @@ def strip_emojis(text: str | None) -> str:
     return _WHITESPACE_RE.sub(" ", cleaned).strip()
 
 
+def _to_first_person(text: str) -> str:
+    """Convert third-person author/they phrasing into natural first-person."""
+
+    cleaned = text.strip()
+    replacements = (
+        (r"\bthey\s+are\b", "I am"),
+        (r"\bthey\s+were\b", "I was"),
+        (r"\bthey\s+have\b", "I have"),
+        (r"\bthey\s+will\b", "I will"),
+        (r"\bthey\s+would\b", "I would"),
+        (r"\bthey(?:'re)\b", "I'm"),
+        (r"\bthey(?:'ve)\b", "I've"),
+        (r"\bthey(?:'ll)\b", "I'll"),
+        (r"\bthey\b", "I"),
+        (r"\btheir\s+own\b", "my"),
+        (r"\btheir\b", "my"),
+        (r"\bthemselves\b", "myself"),
+    )
+    for pattern, repl in replacements:
+        cleaned = re.sub(pattern, repl, cleaned, flags=re.IGNORECASE)
+
+    # Remove any leftover leading "I " before normalizing verb starts.
+    if not re.match(r"^I\b", cleaned):
+        matched_verb = False
+        for pattern, repl in _VERB_FIRST_PERSON_MAP:
+            if pattern.search(cleaned):
+                cleaned = pattern.sub(repl, cleaned, count=1)
+                matched_verb = True
+                break
+        if not matched_verb and _GERUND_START_RE.match(cleaned):
+            cleaned = "I am " + cleaned[0].lower() + cleaned[1:]
+        elif not matched_verb and re.match(
+            r"^(?:to\s+)?(?:apply|avoid|skip|pass|wait|watch)\b",
+            cleaned,
+            flags=re.IGNORECASE,
+        ):
+            verb_stripped = re.sub(r"^to\s+", "", cleaned, flags=re.IGNORECASE)
+            if re.match(r"^apply\b", verb_stripped, flags=re.IGNORECASE):
+                cleaned = "I am applying" + verb_stripped[len("apply"):]
+            elif re.match(r"^avoid\b", verb_stripped, flags=re.IGNORECASE):
+                cleaned = "I am avoiding" + verb_stripped[len("avoid"):]
+            elif re.match(r"^skip\b", verb_stripped, flags=re.IGNORECASE):
+                cleaned = "I am skipping" + verb_stripped[len("skip"):]
+            elif re.match(r"^pass\b", verb_stripped, flags=re.IGNORECASE):
+                cleaned = "I am passing" + verb_stripped[len("pass"):]
+            elif re.match(r"^wait\b", verb_stripped, flags=re.IGNORECASE):
+                cleaned = "I am waiting" + verb_stripped[len("wait"):]
+            elif re.match(r"^watch\b", verb_stripped, flags=re.IGNORECASE):
+                cleaned = "I am watching" + verb_stripped[len("watch"):]
+    return cleaned
+
+
 def clean_display_summary(text: str | None, decision: str = "") -> str:
-    """Return a clean, emoji-free, analyst-style summary safe for display."""
+    """Return a clean, emoji-free, first-person summary safe for display."""
 
     cleaned = strip_emojis(text)
     if not cleaned:
         return _DECISION_FALLBACK_SUMMARIES.get(decision.upper(), "Update recorded.")
 
+    had_meta_prefix = False
     for pattern in _META_PREFIX_PATTERNS:
-        cleaned = pattern.sub("", cleaned)
+        updated = pattern.sub("", cleaned)
+        if updated != cleaned:
+            had_meta_prefix = True
+            cleaned = updated
+            break
 
     cleaned = _META_IN_TEXT_RE.sub("", cleaned)
-    cleaned = cleaned.replace("they are ", "").replace("they will ", "")
+    cleaned = _BARE_AUTHOR_RE.sub("", cleaned)
+    cleaned = _WHITESPACE_RE.sub(" ", cleaned)
+    cleaned = re.sub(r"\s+([,.!?;:])", r"\1", cleaned).strip(" ,;:-—–")
+
+    if had_meta_prefix or re.match(r"^(?:they|applying|avoiding|skipping|waiting|watching|not applying)\b", cleaned, flags=re.IGNORECASE):
+        cleaned = _to_first_person(cleaned)
+
     cleaned = _WHITESPACE_RE.sub(" ", cleaned)
     cleaned = re.sub(r"\s+([,.!?;:])", r"\1", cleaned).strip(" ,;:-—–")
 
     if len(cleaned) < 4:
         return _DECISION_FALLBACK_SUMMARIES.get(decision.upper(), "Update recorded.")
 
-    # Capitalize the leading character naturally.
     cleaned = cleaned[0].upper() + cleaned[1:]
     if cleaned[-1] not in ".!?":
         cleaned += "."

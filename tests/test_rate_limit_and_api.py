@@ -471,9 +471,10 @@ def test_dashboard_html_renders_banner_kpis_tabs_cards_and_history(api_env) -> N
     assert "Retail - 1 Lot" in html and "sHNI" in html
     assert ">Apply<" in html and ">Watch<" in html and ">Avoid<" in html
 
-    # Rewritten clean summary displayed; raw verbatim quote hidden.
-    assert "Applying for retail quota." in html
+    # Rewritten first-person summary displayed; raw verbatim quote hidden.
+    assert "I am applying for retail quota." in html
     assert "Author commits to" not in html
+    assert "The author" not in html
     assert "Applying ABC Technologies IPO retail 1 lot." not in html
     assert "Verified note" not in html
     assert "Confidence 90%" not in html
@@ -501,20 +502,57 @@ def test_dashboard_html_renders_banner_kpis_tabs_cards_and_history(api_env) -> N
         "ai classifier",
         "msg #",
         "$0/month",
+        "the author",
     ):
         assert leaked not in lower_html, f"Unexpected public leak: {leaked}"
 
 
-def test_clean_display_summary_strips_emojis_and_meta_phrases() -> None:
-    raw = "🚀🔥 The author explicitly commits to applying for 1 lot retail in this Telegram message! ✅"
-    cleaned = main_module.clean_display_summary(raw, "APPLY")
-    assert cleaned == "Applying for 1 lot retail!"
-    assert "🚀" not in cleaned and "✅" not in cleaned
-    assert "author" not in cleaned.lower()
-    assert "telegram" not in cleaned.lower()
+def test_clean_display_summary_strips_emojis_and_uses_first_person() -> None:
+    cases = [
+        (
+            "🚀🔥 The author explicitly commits to applying for 1 lot retail in this Telegram message! ✅",
+            "APPLY",
+            "I am applying for 1 lot retail!",
+        ),
+        (
+            "The author explicitly states applying only for Supreet Chemicals IPO while avoiding the rest.",
+            "APPLY",
+            "I am applying only for Supreet Chemicals IPO while avoiding the rest.",
+        ),
+        (
+            "The author states that they applied for the IPO from all accounts.",
+            "APPLY",
+            "I applied for the IPO from all accounts.",
+        ),
+        (
+            "The author explicitly states applying from all demat accounts in HNI with full force.",
+            "APPLY",
+            "I am applying from all demat accounts in HNI with full force.",
+        ),
+        (
+            "The author confirms applying for Ujjin Pharma in the retail category.",
+            "APPLY",
+            "I am applying for Ujjin Pharma in the retail category.",
+        ),
+        (
+            "The author is waiting for Day 3 QIB numbers.",
+            "WATCH",
+            "I am waiting for Day 3 QIB numbers.",
+        ),
+        (
+            "The author plans to skip this issue due to rich valuation.",
+            "AVOID",
+            "I am skipping this issue due to rich valuation.",
+        ),
+    ]
+    for raw, decision, expected in cases:
+        cleaned = main_module.clean_display_summary(raw, decision)
+        assert cleaned == expected, f"Input: {raw!r} -> Got: {cleaned!r}"
+        assert "author" not in cleaned.lower()
+        assert "telegram" not in cleaned.lower()
 
     assert main_module.clean_display_summary("🔥🚀", "WATCH") == (
-        "On watch pending further subscription or market data."
+        "I am watching this IPO and waiting for more data before deciding."
     )
     assert main_module.strip_emojis("ABC Tech 🚀✨ IPO") == "ABC Tech IPO"
 
@@ -561,7 +599,8 @@ def test_dashboard_caps_previous_updates_to_latest_two(api_env) -> None:
     html = response.text
     assert "Delta Corp" in html
     assert "🚀" not in html and "🔥" not in html
-    assert "Applying for 1 lot retail." in html
+    assert "I am applying for 1 lot retail." in html
+    assert "the admin" not in html.lower()
     assert "RAW COPY PASTE TEXT 999" not in html
     assert "Previous updates (2)" in html
     assert "Third earlier update text." in html
@@ -614,7 +653,7 @@ def test_api_ipos_filters_and_sorts_by_last_updated_desc(api_env) -> None:
     assert first["segment"] == "MAINBOARD"
     assert first["application_category"] == "Retail - 1 Lot"
     assert "latest_evidence_quote" not in first
-    assert first["latest_rationale"] == "Applying for retail quota."
+    assert first["latest_rationale"] == "I am applying for retail quota."
     assert first["confidence"] == pytest.approx(0.9)
     assert first["first_seen_at_utc"].endswith("Z")
     assert first["last_updated_at_utc"].endswith("Z")

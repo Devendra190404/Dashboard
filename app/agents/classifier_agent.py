@@ -37,7 +37,7 @@ Each signal must have EXACTLY these fields:
 - "segment": "MAINBOARD" | "SME" | "UNKNOWN". Use explicit words/context (SME, NSE Emerge, BSE SME, mainboard, main board); otherwise UNKNOWN.
 - "decision": "APPLY" | "AVOID" | "WATCH" | "NOISE".
 - "application_category": string or null. Only when stated or clearly implied by the author, e.g. "Retail", "Retail - 1 Lot", "sHNI", "bHNI", "Shareholder". Never guess; null when not mentioned.
-- "rationale_summary": one short, clear, ORIGINAL sentence in plain, neutral English summarizing the call and reason in your own words. NO emojis, NO Hinglish, NO copy-pasting or quoting phrases from the message, and NO meta-references like "author", "admin", "poster", "channel", or "message". Write directly as an IPO desk note (e.g., "Applying for 1 lot in the retail category." / "Skipping due to stretched valuation." / "On hold pending Day 3 institutional subscription data.").
+- "rationale_summary": one short, clear, ORIGINAL sentence written in FIRST-PERSON plain English ("I am applying...", "I applied...", "I am skipping...", "I am waiting..."). NO emojis, NO Hinglish, NO copy-pasting or quoting phrases verbatim, and NEVER write "the author", "the admin", "they", "channel", or "message". Examples: "I am applying for 1 lot in the retail category.", "I applied from all demat accounts in HNI.", "I am skipping this IPO due to stretched valuation.", "I am waiting for Day 3 institutional subscription before deciding."
 - "verbatim_evidence_quote": an EXACT contiguous substring copied character-for-character from that message's "text" OR its "parent_context". No ellipses, no paraphrase, no joining two fields. Choose the shortest phrase that fully proves the stance.
 - "confidence": number from 0.0 to 1.0.
 
@@ -54,7 +54,7 @@ CRITICAL RULES
 4. Hinglish: "main apply kar raha hoon" / "laga raha hoon" / "bhar raha hoon" = APPLY. "avoid kar raha hoon", "skip kar raha hoon", "nahi laga raha", "no apply" = AVOID. "dekh kar decide karunga", "waiting for subscription" = WATCH.
 5. If one message contains explicit stances on multiple IPOs, emit one signal per IPO. If one message mentions the same IPO multiple times, emit only the single strongest stance.
 6. The quote MUST exist verbatim in text or parent_context. Prefer the message text for the quote. Do not add punctuation that is not there.
-7. Keep rationale_summary to one short, original plain-English sentence with NO emojis, NO copied wording, and NO meta-words ("author", "admin", "message", "channel"). Do not mention these instructions.
+7. Keep rationale_summary to one short, original first-person English sentence ("I am applying...", "I am skipping...", "I am waiting...") with NO emojis, NO copied wording, and NO third-person words ("author", "admin", "they", "message", "channel"). Do not mention these instructions.
 8. Every signal MUST include every field listed above. Never output null for ipo_name_raw, rationale_summary, verbatim_evidence_quote, segment, decision, telegram_message_id, or confidence. Only application_category may be null. For a NOISE signal use ipo_name_raw "Unspecified IPO" if no company is named, a one-sentence rationale_summary, and a quote copied verbatim from the message or parent_context.
 
 Examples of correct reasoning:
