@@ -5,6 +5,7 @@ from __future__ import annotations
 import hmac
 import logging
 import math
+import re
 from contextlib import asynccontextmanager
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -95,57 +96,146 @@ def _history_sorted(decision: IPODecision) -> list[IPODecisionHistory]:
     )
 
 
-def _decision_view(decision: IPODecision) -> dict[str, Any]:
+_EMOJI_RE = re.compile(
+    "["
+    "\U0001F000-\U0001FAFF"
+    "\U00002600-\U000027BF"
+    "\U00002300-\U000023FF"
+    "\U00002B00-\U00002BFF"
+    "\U000025A0-\U000025FF"
+    "\U00002190-\U000021FF"
+    "\U00003030\U0000303D\U00003297\U00003299"
+    "\U0000FE0E\U0000FE0F\U0000200D\U000020E3"
+    "]+",
+    flags=re.UNICODE,
+)
+_WHITESPACE_RE = re.compile(r"\s+")
+_META_PREFIX_PATTERNS = (
+    re.compile(
+        r"^(?:the\s+)?(?:channel\s+)?(?:author|admin|owner|poster)\s+"
+        r"(?:explicitly\s+)?(?:commits?\s+to|plans?\s+to|intends?\s+to|"
+        r"decides?\s+to|is\s+going\s+to|will|states?\s+that\s+they\s+(?:are|will))\s+",
+        flags=re.IGNORECASE,
+    ),
+    re.compile(
+        r"^(?:the\s+)?(?:channel\s+)?(?:author|admin|owner|poster)\s+"
+        r"(?:says?|stated?|mentioned?|noted?|confirmed?|shared?|indicated?|expressed?)"
+        r"(?:\s+that(?:\s+they(?:\s+are|\s+will)?)?)?\s+",
+        flags=re.IGNORECASE,
+    ),
+    re.compile(
+        r"^(?:the\s+)?(?:channel\s+)?(?:author|admin|owner|poster)\s+(?:is|has)\s+",
+        flags=re.IGNORECASE,
+    ),
+    re.compile(r"^(?:the\s+)?message\s+(?:states?|confirms?|indicates?)\s+(?:that\s+)?", flags=re.IGNORECASE),
+)
+_META_IN_TEXT_RE = re.compile(
+    r"\b(?:in\s+this\s+)?(?:telegram\s+)?(?:message|post|channel)\b",
+    flags=re.IGNORECASE,
+)
+_DECISION_FALLBACK_SUMMARIES = {
+    "APPLY": "Recommended to apply based on current assessment.",
+    "WATCH": "On watch pending further subscription or market data.",
+    "AVOID": "Passing on this issue based on current assessment.",
+}
+MAX_CARD_HISTORY_ITEMS = 2
+DASHBOARD_RECENT_DAYS = 30
+
+
+def strip_emojis(text: str | None) -> str:
+    """Remove emojis, pictographs, dingbats, and stray variation selectors."""
+
+    if not text:
+        return ""
+    cleaned = _EMOJI_RE.sub(" ", text)
+    return _WHITESPACE_RE.sub(" ", cleaned).strip()
+
+
+def clean_display_summary(text: str | None, decision: str = "") -> str:
+    """Return a clean, emoji-free, analyst-style summary safe for display."""
+
+    cleaned = strip_emojis(text)
+    if not cleaned:
+        return _DECISION_FALLBACK_SUMMARIES.get(decision.upper(), "Update recorded.")
+
+    for pattern in _META_PREFIX_PATTERNS:
+        cleaned = pattern.sub("", cleaned)
+
+    cleaned = _META_IN_TEXT_RE.sub("", cleaned)
+    cleaned = cleaned.replace("they are ", "").replace("they will ", "")
+    cleaned = _WHITESPACE_RE.sub(" ", cleaned)
+    cleaned = re.sub(r"\s+([,.!?;:])", r"\1", cleaned).strip(" ,;:-—–")
+
+    if len(cleaned) < 4:
+        return _DECISION_FALLBACK_SUMMARIES.get(decision.upper(), "Update recorded.")
+
+    # Capitalize the leading character naturally.
+    cleaned = cleaned[0].upper() + cleaned[1:]
+    if cleaned[-1] not in ".!?":
+        cleaned += "."
+    return cleaned
+
+
+def _decision_view(decision: IPODecision, *, recent_cutoff: datetime | None = None) -> dict[str, Any]:
     history = _history_sorted(decision)
-    history_views: list[dict[str, Any]] = []
-    for row in history:
-        verdict = row.auditor_verdict or "QUOTE_VERIFIED"
-        history_views.append(
-            {
-                "id": row.id,
-                "telegram_message_id": row.telegram_message_id,
-                "decision": row.decision,
-                "evidence_quote": row.evidence_quote,
-                "rationale": row.rationale,
-                "posted_at_utc": row.posted_at_utc,
-                "posted_at_ist": format_ist(row.posted_at_utc),
-                "auditor_verdict": verdict,
-                "auditor_verdict_short": verdict.split(":", 1)[0],
-            }
-        )
+    # Exclude the current latest update so it isn't repeated in the dropdown,
+    # and keep only the most recent few earlier updates to avoid clutter.
+    earlier = [
+        row
+        for row in history
+        if decision.latest_message_id is None
+        or row.telegram_message_id != decision.latest_message_id
+    ]
+    earlier = list(reversed(earlier[-MAX_CARD_HISTORY_ITEMS:]))
+    history_views: list[dict[str, Any]] = [
+        {
+            "id": row.id,
+            "decision": row.decision,
+            "rationale": clean_display_summary(row.rationale, row.decision),
+            "posted_at_utc": row.posted_at_utc,
+            "posted_at_ist": format_ist(row.posted_at_utc, include_year=False, with_zone=False),
+        }
+        for row in earlier
+    ]
     segment = (decision.segment or "UNKNOWN").upper()
+    updated_utc = ensure_utc(decision.last_updated_at_utc)
+    is_recent = True if recent_cutoff is None else updated_utc >= recent_cutoff
     return {
         "id": decision.id,
         "canonical_slug": decision.canonical_slug,
-        "ipo_name": decision.ipo_name,
+        "ipo_name": strip_emojis(decision.ipo_name) or decision.ipo_name,
         "segment": segment,
         "current_status": decision.current_status,
-        "application_category": decision.application_category,
-        "latest_rationale": decision.latest_rationale or "",
-        "latest_evidence_quote": decision.latest_evidence_quote or "",
-        "latest_message_id": decision.latest_message_id,
-        "confidence": float(decision.confidence or 0.0),
-        "confidence_pct": int(round(float(decision.confidence or 0.0) * 100)),
+        "application_category": strip_emojis(decision.application_category) or None,
+        "latest_rationale": clean_display_summary(
+            decision.latest_rationale, decision.current_status
+        ),
         "first_seen_at_utc": decision.first_seen_at_utc,
-        "first_seen_at_ist": format_ist(decision.first_seen_at_utc),
+        "first_seen_at_ist": format_ist(
+            decision.first_seen_at_utc, include_year=False, with_zone=False
+        ),
         "last_updated_at_utc": decision.last_updated_at_utc,
-        "last_updated_at_ist": format_ist(decision.last_updated_at_utc),
+        "last_updated_at_ist": format_ist(
+            decision.last_updated_at_utc, include_year=False, with_zone=False
+        ),
+        "is_recent": is_recent,
         "history": history_views,
         "history_count": len(history_views),
     }
 
 
 def _decision_api(decision: IPODecision) -> dict[str, Any]:
-    history = _history_sorted(decision)
+    history = _history_sorted(decision)[-3:]
     return {
         "id": decision.id,
         "canonical_slug": decision.canonical_slug,
-        "ipo_name": decision.ipo_name,
+        "ipo_name": strip_emojis(decision.ipo_name) or decision.ipo_name,
         "segment": decision.segment,
         "current_status": decision.current_status,
-        "application_category": decision.application_category,
-        "latest_rationale": decision.latest_rationale,
-        "latest_evidence_quote": decision.latest_evidence_quote,
+        "application_category": strip_emojis(decision.application_category) or None,
+        "latest_rationale": clean_display_summary(
+            decision.latest_rationale, decision.current_status
+        ),
         "confidence": float(decision.confidence or 0.0),
         "first_seen_at_utc": _iso_utc(decision.first_seen_at_utc),
         "last_updated_at_utc": _iso_utc(decision.last_updated_at_utc),
@@ -154,8 +244,7 @@ def _decision_api(decision: IPODecision) -> dict[str, Any]:
                 "id": row.id,
                 "ipo_decision_id": row.ipo_decision_id,
                 "decision": row.decision,
-                "evidence_quote": row.evidence_quote,
-                "rationale": row.rationale,
+                "rationale": clean_display_summary(row.rationale, row.decision),
                 "posted_at_utc": _iso_utc(row.posted_at_utc),
             }
             for row in history
@@ -312,7 +401,10 @@ def dashboard_page(request: Request, db: Session = Depends(database.get_db)):
     settings = get_settings()
     summary = compute_dashboard_summary(db, settings=settings)
     decisions = _load_decisions(db)
-    decision_views = [_decision_view(decision) for decision in decisions]
+    recent_cutoff = utcnow() - timedelta(days=DASHBOARD_RECENT_DAYS)
+    decision_views = [
+        _decision_view(decision, recent_cutoff=recent_cutoff) for decision in decisions
+    ]
     recent_runs = _load_runs(db, limit=1)
     latest_run = _run_view(recent_runs[0]) if recent_runs else None
     active_run = _active_running_run(
@@ -325,6 +417,19 @@ def dashboard_page(request: Request, db: Session = Depends(database.get_db)):
         "AVOID": sum(1 for item in decision_views if item["current_status"] == "AVOID"),
         "ALL": len(decision_views),
     }
+    older_count = sum(1 for item in decision_views if not item["is_recent"])
+    recent_counts = {
+        "APPLY": sum(
+            1 for item in decision_views if item["is_recent"] and item["current_status"] == "APPLY"
+        ),
+        "WATCH": sum(
+            1 for item in decision_views if item["is_recent"] and item["current_status"] == "WATCH"
+        ),
+        "AVOID": sum(
+            1 for item in decision_views if item["is_recent"] and item["current_status"] == "AVOID"
+        ),
+        "ALL": sum(1 for item in decision_views if item["is_recent"]),
+    }
 
     context = {
         "request": request,
@@ -333,6 +438,9 @@ def dashboard_page(request: Request, db: Session = Depends(database.get_db)):
         "summary": summary,
         "decisions": decision_views,
         "counts": counts,
+        "recent_counts": recent_counts,
+        "older_count": older_count,
+        "recent_days": DASHBOARD_RECENT_DAYS,
         "latest_run": latest_run,
         "active_run_id": int(active_run.id) if active_run is not None else None,
         "active_apply_days": settings.dashboard_active_apply_days,

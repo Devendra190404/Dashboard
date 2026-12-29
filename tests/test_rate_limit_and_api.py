@@ -412,7 +412,6 @@ def test_dashboard_html_renders_banner_kpis_tabs_cards_and_history(api_env) -> N
     client, _cfg, _engine = api_env
     now = utcnow()
     seeded = _seed_feed(now)
-    next_run = next_scheduled_run_ist(now)
 
     response = client.get("/")
     assert response.status_code == 200
@@ -431,67 +430,59 @@ def test_dashboard_html_renders_banner_kpis_tabs_cards_and_history(api_env) -> N
     assert "/api/sync/status" in html
     assert "X-Sync-Trigger" in html
 
-    # Banner: last successful sync IST + next 3:00 PM IST run + reviewed count.
-    assert "Daily sync · 3:00 PM IST" in html
-    assert "Last successful sync" in html
-    assert format_ist(seeded["finished"]) in html
-    assert "Next scheduled daily run" in html
-    assert format_ist(next_run) in html
-    assert "3:00 PM IST" in format_ist(next_run)
-    assert "updates reviewed" in html
+    # Minimal header last updated timestamp + footer daily schedule note.
+    assert f"Updated {format_ist(seeded['finished'])}" in html
+    assert "Updated daily at 3:00 PM IST" in html
 
-    # KPI cards.
-    for label in (
-        "Active APPLY Calls",
-        "WATCH List",
-        "AVOID Calls",
+    # Clutter / marketing hero / internal KPIs removed.
+    for removed in (
+        "Verified IPO calls, all in one place",
         "Noise Filtered",
         "Updates Reviewed",
+        "Hallucinations Blocked",
+        "Messages Scanned",
+        "Browse APPLY calls",
     ):
-        assert label in html
-    # Overdue-ish formatting of KPI values.
-    assert ">1<" in html  # active APPLY count
-    assert "last 14d" in html
+        assert removed not in html
 
-    # Tabs and search.
+    # Compact filter tabs and search.
     assert 'role="tablist"' in html
     for tab_key in ("APPLY", "WATCH", "AVOID", "ALL"):
         assert f"@click=\"tab = '{tab_key}'\"" in html
     assert 'id="ipo-search"' in html
-    assert "Search IPO name or category" in html
+    assert "Search IPO..." in html
 
-    # Cards: all four rendered, APPLY cards ordered by last_updated desc.
+    # Cards: all four rendered, ordered by last_updated desc; older call behind toggle.
     assert html.count('<article id="ipo-') == 4
     assert html.count('data-status="APPLY"') == 2
     assert html.count('data-status="WATCH"') == 1
     assert html.count('data-status="AVOID"') == 1
+    assert html.count('data-recent="1"') == 3
+    assert html.count('data-recent="0"') == 1
+    assert "Show older (1)" in html
     abc_index = html.index("ABC Technologies")
     stale_index = html.index("Stale Corp")
     beta_index = html.index("Beta Motors")
     gamma_index = html.index("Gamma Pharma")
-    assert abc_index < beta_index < gamma_index < stale_index  # global last_updated desc order
+    assert abc_index < beta_index < gamma_index < stale_index
 
     # Badges: status, segment, category.
     assert "Mainboard" in html and ">SME<" in html
     assert "Retail - 1 Lot" in html and "sHNI" in html
-    assert ">APPLY" in html and ">WATCH" in html and ">AVOID" in html
+    assert ">Apply<" in html and ">Watch<" in html and ">Avoid<" in html
 
-    # Verified note, rationale, IST timestamp, confidence.
-    assert "Applying ABC Technologies IPO retail 1 lot." in html
-    assert "Author commits to applying for retail quota." in html
-    assert "Verified note" in html
-    assert format_ist(now - timedelta(hours=2)) in html
-    assert "Confidence 90%" in html
+    # Rewritten clean summary displayed; raw verbatim quote hidden.
+    assert "Applying for retail quota." in html
+    assert "Author commits to" not in html
+    assert "Applying ABC Technologies IPO retail 1 lot." not in html
+    assert "Verified note" not in html
+    assert "Confidence 90%" not in html
 
-    # Expandable chronological history (older WATCH appears before newer APPLY).
-    assert "Chronological decision trail" in html
-    assert "WATCH: " not in html  # history stores verdict text, not fabricated label
-    assert "Will watch ABC Tech, deciding after Day 3." in html
-    assert "History rationale for WATCH." in html
+    # Previous updates toggle present with clean summaries (no raw quotes).
+    assert "Previous updates (2)" in html
     assert "History rationale for APPLY." in html
-    assert html.index("Will watch ABC Tech, deciding after Day 3.") < html.index(
-        "History rationale for APPLY."
-    )
+    assert "History rationale for WATCH." in html
+    assert "Will watch ABC Tech, deciding after Day 3." not in html
 
     # Ensure source and internal pipeline details are completely hidden.
     lower_html = html.lower()
@@ -514,13 +505,78 @@ def test_dashboard_html_renders_banner_kpis_tabs_cards_and_history(api_env) -> N
         assert leaked not in lower_html, f"Unexpected public leak: {leaked}"
 
 
+def test_clean_display_summary_strips_emojis_and_meta_phrases() -> None:
+    raw = "🚀🔥 The author explicitly commits to applying for 1 lot retail in this Telegram message! ✅"
+    cleaned = main_module.clean_display_summary(raw, "APPLY")
+    assert cleaned == "Applying for 1 lot retail!"
+    assert "🚀" not in cleaned and "✅" not in cleaned
+    assert "author" not in cleaned.lower()
+    assert "telegram" not in cleaned.lower()
+
+    assert main_module.clean_display_summary("🔥🚀", "WATCH") == (
+        "On watch pending further subscription or market data."
+    )
+    assert main_module.strip_emojis("ABC Tech 🚀✨ IPO") == "ABC Tech IPO"
+
+
+def test_dashboard_caps_previous_updates_to_latest_two(api_env) -> None:
+    client, _cfg, _engine = api_env
+    now = utcnow()
+    with database.SessionLocal() as session:
+        decision = IPODecision(
+            canonical_slug="delta-corp",
+            ipo_name="Delta Corp 🚀",
+            segment="MAINBOARD",
+            current_status="APPLY",
+            latest_rationale="The admin says applying for 1 lot retail. 🔥",
+            latest_evidence_quote="RAW COPY PASTE TEXT 999",
+            latest_message_id=504,
+            confidence=0.95,
+            first_seen_at_utc=now - timedelta(days=5),
+            last_updated_at_utc=now - timedelta(hours=1),
+        )
+        session.add(decision)
+        session.flush()
+        for offset, msg_id, status_val, text in (
+            (5, 501, "WATCH", "First old update text."),
+            (4, 502, "WATCH", "Second old update text."),
+            (2, 503, "AVOID", "Third earlier update text."),
+            (1, 504, "APPLY", "Current latest duplicate text."),
+        ):
+            session.add(
+                IPODecisionHistory(
+                    ipo_decision_id=decision.id,
+                    telegram_message_id=msg_id,
+                    decision=status_val,
+                    evidence_quote=f"RAW QUOTE {msg_id}",
+                    rationale=text,
+                    posted_at_utc=now - timedelta(days=offset),
+                    auditor_verdict="QUOTE_VERIFIED",
+                )
+            )
+        session.commit()
+
+    response = client.get("/")
+    assert response.status_code == 200
+    html = response.text
+    assert "Delta Corp" in html
+    assert "🚀" not in html and "🔥" not in html
+    assert "Applying for 1 lot retail." in html
+    assert "RAW COPY PASTE TEXT 999" not in html
+    assert "Previous updates (2)" in html
+    assert "Third earlier update text." in html
+    assert "Second old update text." in html
+    assert "First old update text." not in html
+    assert "Current latest duplicate text." not in html
+
+
 def test_dashboard_empty_state_hides_source_details(api_env) -> None:
     client, _cfg, _engine = api_env
     response = client.get("/")
     assert response.status_code == 200
     html = response.text
     assert "No IPO calls yet" in html
-    assert "Sync Now" in html
+    assert "Click Sync" in html
     assert "Never" in html  # last successful sync fallback
     assert "telegram" not in html.lower()
     assert "import_telegram_export" not in html.lower()
@@ -557,8 +613,8 @@ def test_api_ipos_filters_and_sorts_by_last_updated_desc(api_env) -> None:
     assert first["current_status"] == "APPLY"
     assert first["segment"] == "MAINBOARD"
     assert first["application_category"] == "Retail - 1 Lot"
-    assert first["latest_evidence_quote"] == "Applying ABC Technologies IPO retail 1 lot."
-    assert first["latest_rationale"] == "Author commits to applying for retail quota."
+    assert "latest_evidence_quote" not in first
+    assert first["latest_rationale"] == "Applying for retail quota."
     assert first["confidence"] == pytest.approx(0.9)
     assert first["first_seen_at_utc"].endswith("Z")
     assert first["last_updated_at_utc"].endswith("Z")
@@ -566,6 +622,7 @@ def test_api_ipos_filters_and_sorts_by_last_updated_desc(api_env) -> None:
     # History is chronological ascending (older WATCH first, newer APPLY last).
     history = first["history"]
     assert [row["decision"] for row in history] == ["WATCH", "APPLY"]
+    assert "evidence_quote" not in history[0]
     assert "telegram_message_id" not in history[0]
     assert "auditor_verdict" not in history[0]
     assert history[0]["posted_at_utc"].endswith("Z")

@@ -4,10 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark light">
-  <meta name="description" content="Verified IPO calls and research updates, refreshed daily.">
+  <meta name="description" content="Track active Apply, Watch, and Avoid IPO calls updated daily.">
   <title>{% block title %}{{ app_name }}{% endblock %}</title>
 
-  <!-- Apply theme before first paint: dark is the default. -->
   <script>
     (function () {
       try {
@@ -25,7 +24,7 @@
 
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 
   <script src="https://cdn.tailwindcss.com"></script>
   <script>
@@ -34,78 +33,65 @@
       theme: {
         extend: {
           fontFamily: {
-            sans: ["Inter", "ui-sans-serif", "system-ui", "-apple-system", "Segoe UI", "sans-serif"],
-            mono: ['"JetBrains Mono"', "ui-monospace", "SFMono-Regular", "Menlo", "Consolas", "monospace"]
+            sans: ["Inter", "ui-sans-serif", "system-ui", "-apple-system", "Segoe UI", "sans-serif"]
           }
         }
       }
     };
   </script>
 
-  <script defer src="https://unpkg.com/htmx.org@2.0.4/dist/htmx.min.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.8/dist/cdn.min.js"></script>
 
   <style>
     [x-cloak] { display: none !important; }
     summary::-webkit-details-marker { display: none; }
-    html { scroll-behavior: smooth; }
-    body {
-      background-image:
-        radial-gradient(1100px 520px at 88% -12%, rgba(16, 185, 129, 0.10), transparent 60%),
-        radial-gradient(900px 460px at -8% 8%, rgba(56, 189, 248, 0.08), transparent 55%);
-      background-attachment: fixed;
-    }
-    html.dark body {
-      background-image:
-        radial-gradient(1100px 520px at 88% -12%, rgba(16, 185, 129, 0.16), transparent 60%),
-        radial-gradient(900px 480px at -8% 8%, rgba(56, 189, 248, 0.11), transparent 55%);
-    }
-    ::selection { background: rgba(16, 185, 129, 0.35); }
-    .thin-scrollbar::-webkit-scrollbar { height: 8px; width: 8px; }
-    .thin-scrollbar::-webkit-scrollbar-thumb { background: rgba(100, 116, 139, 0.35); border-radius: 9999px; }
-    .htmx-request .htmx-spinner { display: inline-block; }
     @media (prefers-reduced-motion: reduce) {
-      html { scroll-behavior: auto; }
-      *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
+      *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
     }
   </style>
   {% block head %}{% endblock %}
 </head>
 <body
-  class="min-h-screen bg-slate-100 font-sans text-slate-900 antialiased selection:text-slate-950 dark:bg-[#070b12] dark:text-slate-100"
+  class="min-h-screen bg-[#f6f7f9] font-sans text-slate-900 antialiased dark:bg-[#0e1116] dark:text-slate-100"
   x-data="appShell()"
   data-active-run-id="{{ active_run_id or '' }}"
   x-init="initSyncState()"
 >
-  <a href="#main-content" class="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[60] focus:rounded-lg focus:bg-emerald-400 focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-slate-950">Skip to content</a>
+  <a href="#main-content" class="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-md focus:bg-slate-900 focus:px-3 py-2 text-xs font-medium text-white dark:bg-white dark:text-slate-900">Skip to content</a>
 
-  <!-- Top navigation -->
-  <header class="sticky top-0 z-40 border-b border-slate-200/80 bg-white/85 backdrop-blur-xl dark:border-white/[0.08] dark:bg-[#070b12]/80">
-    <div class="mx-auto flex h-16 max-w-7xl items-center justify-between gap-2 px-4 sm:gap-4 sm:px-6 lg:px-8">
-      <a href="/" class="flex min-w-0 items-center gap-2.5 rounded-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400">
-        <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-300 via-emerald-400 to-teal-600 text-slate-950 shadow-lg shadow-emerald-500/25">
-          <svg viewBox="0 0 24 24" class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M4 17.5 9.2 12l3.4 3.1L20 6.5"></path>
-            <path d="M15.5 6.5H20V11"></path>
-          </svg>
-        </span>
-        <span class="min-w-0">
-          <span class="block truncate text-sm font-extrabold tracking-tight text-slate-950 dark:text-white">{{ app_name }}</span>
-          <span class="hidden text-[10px] font-semibold uppercase tracking-[0.18em] text-slate-500 dark:text-slate-400 sm:block">Verified IPO Calls</span>
-        </span>
+  <header class="sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur dark:border-[#222832] dark:bg-[#0e1116]/95">
+    <div class="mx-auto flex h-14 max-w-5xl items-center justify-between gap-4 px-4 sm:px-6">
+      <a href="/" class="flex items-center gap-2 text-slate-900 dark:text-white">
+        <span class="h-2.5 w-2.5 rounded-sm bg-emerald-600 dark:bg-emerald-500" aria-hidden="true"></span>
+        <span class="text-sm font-semibold tracking-tight">{{ app_name }}</span>
       </a>
 
-      <div class="flex shrink-0 items-center gap-1.5">
+      <div class="flex items-center gap-2.5">
+        {% block header_meta %}{% endblock %}
+
+        <button type="button" id="sync-now-button" @click="triggerSync()" :disabled="syncLoading"
+                class="inline-flex h-8 items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 text-xs font-medium text-slate-800 transition hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 disabled:cursor-wait disabled:opacity-60 dark:border-[#2f3744] dark:bg-[#171c24] dark:text-slate-100 dark:hover:bg-[#1f2631]">
+          <svg x-show="syncLoading" x-cloak viewBox="0 0 24 24" class="h-3.5 w-3.5 animate-spin" fill="none" aria-hidden="true">
+            <circle cx="12" cy="12" r="9" stroke="currentColor" stroke-opacity="0.25" stroke-width="2.5"></circle>
+            <path d="M21 12a9 9 0 0 0-9-9" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"></path>
+          </svg>
+          <svg x-show="!syncLoading" viewBox="0 0 24 24" class="h-3.5 w-3.5 text-slate-500 dark:text-slate-400" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 12a9 9 0 0 1-15.3 6.4L3 16"></path>
+            <path d="M3 21v-5h5"></path>
+            <path d="M3 12a9 9 0 0 1 15.3-6.4L21 8"></path>
+            <path d="M21 3v5h-5"></path>
+          </svg>
+          <span x-text="syncLoading ? 'Syncing…' : 'Sync'">Sync</span>
+        </button>
+
         <button id="themeToggle" type="button"
-                class="flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 shadow-sm transition hover:border-slate-300 hover:text-slate-950 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 dark:border-white/10 dark:bg-white/[0.04] dark:text-slate-300 dark:hover:border-white/20 dark:hover:text-white"
-                aria-label="Toggle light and dark theme" title="Toggle light / dark theme">
-          <!-- Sun: shown in dark mode -->
-          <svg viewBox="0 0 24 24" class="hidden h-[18px] w-[18px] dark:block" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                class="flex h-8 w-8 items-center justify-center rounded-md border border-slate-200 bg-white text-slate-500 transition hover:bg-slate-50 hover:text-slate-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 dark:border-[#2a313d] dark:bg-[#171c24] dark:text-slate-400 dark:hover:bg-[#1f2631] dark:hover:text-slate-100"
+                aria-label="Toggle theme" title="Toggle light / dark theme">
+          <svg viewBox="0 0 24 24" class="hidden h-4 w-4 dark:block" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <circle cx="12" cy="12" r="4"></circle>
             <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"></path>
           </svg>
-          <!-- Moon: shown in light mode -->
-          <svg viewBox="0 0 24 24" class="h-[18px] w-[18px] dark:hidden" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <svg viewBox="0 0 24 24" class="h-4 w-4 dark:hidden" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"></path>
           </svg>
         </button>
@@ -113,38 +99,32 @@
     </div>
   </header>
 
-  <main id="main-content" class="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
-    <!-- Live one-click sync status banner -->
+  <main id="main-content" class="mx-auto w-full max-w-5xl px-4 py-6 sm:px-6">
+    <!-- Live sync status bar -->
     <div x-show="syncVisible" x-cloak x-transition.opacity.duration.150ms
-         class="mb-5 overflow-hidden rounded-2xl border shadow-sm"
+         class="mb-4 rounded-lg border px-3.5 py-2.5 text-xs"
          :class="{
-           'border-emerald-300 bg-emerald-50 text-emerald-950 dark:border-emerald-400/25 dark:bg-emerald-500/10 dark:text-emerald-100': syncTone === 'success',
-           'border-sky-300 bg-sky-50 text-sky-950 dark:border-sky-400/25 dark:bg-sky-500/10 dark:text-sky-100': syncTone === 'running',
-           'border-amber-300 bg-amber-50 text-amber-950 dark:border-amber-400/25 dark:bg-amber-500/10 dark:text-amber-100': syncTone === 'warning',
-           'border-rose-300 bg-rose-50 text-rose-950 dark:border-rose-400/25 dark:bg-rose-500/10 dark:text-rose-100': syncTone === 'error'
+           'border-emerald-200 bg-emerald-50 text-emerald-900 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-200': syncTone === 'success',
+           'border-slate-200 bg-white text-slate-700 dark:border-[#2a313d] dark:bg-[#151a22] dark:text-slate-200': syncTone === 'running',
+           'border-amber-200 bg-amber-50 text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200': syncTone === 'warning',
+           'border-rose-200 bg-rose-50 text-rose-900 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-200': syncTone === 'error'
          }"
          role="status" aria-live="polite">
-      <div class="flex items-start justify-between gap-3 px-4 py-3 text-xs leading-relaxed sm:px-5">
-        <div class="flex items-start gap-2.5">
-          <svg x-show="syncLoading" x-cloak viewBox="0 0 24 24" class="mt-0.5 h-4 w-4 shrink-0 animate-spin" fill="none" aria-hidden="true">
-            <circle cx="12" cy="12" r="9" stroke="currentColor" stroke-opacity="0.25" stroke-width="3"></circle>
-            <path d="M21 12a9 9 0 0 0-9-9" stroke="currentColor" stroke-width="3" stroke-linecap="round"></path>
+      <div class="flex items-center justify-between gap-3">
+        <div class="flex items-center gap-2">
+          <svg x-show="syncLoading" x-cloak viewBox="0 0 24 24" class="h-3.5 w-3.5 shrink-0 animate-spin text-slate-500 dark:text-slate-400" fill="none" aria-hidden="true">
+            <circle cx="12" cy="12" r="9" stroke="currentColor" stroke-opacity="0.25" stroke-width="2.5"></circle>
+            <path d="M21 12a9 9 0 0 0-9-9" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"></path>
           </svg>
-          <svg x-show="!syncLoading && syncTone === 'success'" x-cloak viewBox="0 0 24 24" class="mt-0.5 h-4 w-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M20 6 9 17l-5-5"></path>
-          </svg>
-          <svg x-show="!syncLoading && (syncTone === 'error' || syncTone === 'warning')" x-cloak viewBox="0 0 24 24" class="mt-0.5 h-4 w-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M12 9v4M12 17h.01M10.3 3.9 2.5 17.5A2 2 0 0 0 4.2 20.5h15.6a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"></path>
-          </svg>
-          <div>
-            <p class="font-bold" x-text="syncTitle"></p>
-            <p class="mt-0.5 opacity-90" x-text="syncMessage"></p>
-          </div>
+          <p>
+            <span class="font-medium" x-text="syncTitle"></span>
+            <span x-show="syncMessage" class="ml-1.5 text-slate-500 dark:text-slate-400" x-text="syncMessage"></span>
+          </p>
         </div>
         <button x-show="!syncLoading" type="button" @click="dismissSyncBanner()"
-                class="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg opacity-70 transition hover:bg-black/5 hover:opacity-100 dark:hover:bg-white/10"
-                aria-label="Dismiss sync status">
-          <svg viewBox="0 0 24 24" class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg>
+                class="rounded p-1 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
+                aria-label="Dismiss">
+          <svg viewBox="0 0 24 24" class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg>
         </button>
       </div>
     </div>
@@ -152,22 +132,23 @@
     {% block content %}{% endblock %}
   </main>
 
-  <footer class="mx-auto w-full max-w-7xl px-4 pb-10 pt-4 sm:px-6 lg:px-8">
-    <div class="flex flex-col gap-2 border-t border-slate-200 pt-6 text-xs leading-relaxed text-slate-500 dark:border-white/[0.08] dark:text-slate-400 sm:flex-row sm:items-center sm:justify-between">
-      <p><span class="font-semibold text-slate-700 dark:text-slate-200">Verified calls:</span> every displayed entry is reviewed against its source note before publishing.</p>
-      <p class="shrink-0">Stored in UTC · Displayed in Asia/Kolkata (IST)</p>
+  <footer class="mx-auto w-full max-w-5xl px-4 pb-8 pt-2 sm:px-6">
+    <div class="border-t border-slate-200 pt-4 text-xs text-slate-500 dark:border-[#222832] dark:text-slate-500">
+      <div class="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
+        <span>Updated daily at 3:00 PM IST. Times shown in IST.</span>
+        <span>For informational tracking only.</span>
+      </div>
     </div>
   </footer>
 
   <script>
     function appShell() {
       return {
-        // Decision feed filters (dashboard)
         tab: "APPLY",
         search: "",
+        showOlder: false,
         visibleCount: 0,
 
-        // One-click live sync state (no secret prompt required)
         syncLoading: false,
         syncVisible: false,
         syncTone: "running",
@@ -180,10 +161,13 @@
 
         cardVisible(el) {
           const status = el.dataset.status || "";
+          const isRecent = el.dataset.recent === "1";
           const haystack = (el.dataset.search || "").toLowerCase();
-          const inTab = this.tab === "ALL" || status === this.tab;
           const query = this.search.trim().toLowerCase();
-          return inTab && (!query || haystack.includes(query));
+          const inTab = this.tab === "ALL" || status === this.tab;
+          // Searching always checks all calls so nothing feels missing.
+          const inWindow = this.showOlder || query.length > 0 || isRecent;
+          return inTab && inWindow && (!query || haystack.includes(query));
         },
 
         refreshVisibleCount() {
@@ -200,7 +184,7 @@
           if (activeId) {
             const parsed = parseInt(activeId, 10);
             if (!Number.isNaN(parsed) && parsed > 0) {
-              this.beginPolling(parsed, "Sync already in progress", "Connecting to the active sync…");
+              this.beginPolling(parsed, "Sync in progress…", "");
             }
           }
         },
@@ -219,25 +203,10 @@
           }
         },
 
-        formatProgress(run) {
-          const elapsed = this.syncStartedAtMs
-            ? Math.max(0, Math.round((Date.now() - this.syncStartedAtMs) / 1000))
-            : (run && typeof run.duration_seconds === "number" ? Math.round(run.duration_seconds) : 0);
-          const timeLabel = elapsed > 0 ? elapsed + "s elapsed" : "just started";
-          if (!run) {
-            return "Refreshing latest IPO updates… (" + timeLabel + ")";
-          }
-          const fetched = Number(run.messages_fetched || 0);
-          const prefiltered = Number(run.messages_prefiltered || 0);
-          const extracted = Number(run.signals_extracted || 0);
-          const rejected = Number(run.signals_rejected || 0);
-          if (extracted > 0) {
-            return fetched + " checked · " + prefiltered + " IPO-related · " + extracted + " reviewed · " + rejected + " filtered out (" + timeLabel + ")";
-          }
-          if (fetched > 0) {
-            return fetched + " checked · " + prefiltered + " being reviewed… (" + timeLabel + ")";
-          }
-          return "Checking for new IPO updates… (" + timeLabel + ")";
+        formatElapsed() {
+          if (!this.syncStartedAtMs) return "";
+          const secs = Math.max(0, Math.round((Date.now() - this.syncStartedAtMs) / 1000));
+          return secs > 0 ? secs + "s" : "";
         },
 
         beginPolling(runId, title, initialMessage) {
@@ -256,8 +225,8 @@
               this.stopPolling();
               this.syncLoading = false;
               this.syncTone = "warning";
-              this.syncTitle = "Sync is still running in the background";
-              this.syncMessage = "This update is taking a bit longer than expected. Please check back in a few minutes.";
+              this.syncTitle = "Still updating in the background.";
+              this.syncMessage = "Check back in a few minutes.";
               return;
             }
             try {
@@ -271,7 +240,9 @@
               const status = (data && data.status) || "IDLE";
 
               if (status === "RUNNING") {
-                this.syncMessage = this.formatProgress(run);
+                const elapsed = this.formatElapsed();
+                this.syncTitle = "Checking for latest updates…";
+                this.syncMessage = elapsed ? elapsed + " elapsed" : "";
                 return;
               }
 
@@ -279,25 +250,26 @@
               this.syncLoading = false;
               if (status === "SUCCESS") {
                 const updated = run ? Number(run.ipos_updated || 0) : 0;
-                const fetched = run ? Number(run.messages_fetched || 0) : 0;
                 this.syncTone = "success";
-                this.syncTitle = "Sync complete — reloading latest data";
-                this.syncMessage = fetched + " updates checked · " + updated + " IPO" + (updated === 1 ? "" : "s") + " updated.";
-                setTimeout(() => window.location.reload(), 800);
+                this.syncTitle = "Up to date.";
+                this.syncMessage = updated > 0
+                  ? updated + " call" + (updated === 1 ? "" : "s") + " updated. Reloading…"
+                  : "No new changes. Reloading…";
+                setTimeout(() => window.location.reload(), 700);
               } else if (status === "PARTIAL") {
                 this.syncTone = "warning";
-                this.syncTitle = "Sync finished partially";
-                this.syncMessage = "Some updates were saved. Reloading dashboard…";
-                setTimeout(() => window.location.reload(), 1200);
+                this.syncTitle = "Partially updated.";
+                this.syncMessage = "Reloading saved updates…";
+                setTimeout(() => window.location.reload(), 1000);
               } else if (status === "FAILED") {
                 this.syncTone = "error";
-                this.syncTitle = "Sync failed";
-                this.syncMessage = "Could not complete the sync right now. Please try again shortly.";
+                this.syncTitle = "Could not complete sync.";
+                this.syncMessage = "Please try again shortly.";
               } else {
                 this.syncVisible = false;
               }
             } catch (_) {
-              // Transient hiccup while polling; next tick retries cleanly.
+              // Retry on next tick.
             }
           };
 
@@ -310,8 +282,8 @@
           this.syncLoading = true;
           this.syncVisible = true;
           this.syncTone = "running";
-          this.syncTitle = "Starting live sync…";
-          this.syncMessage = "Checking for the latest IPO updates.";
+          this.syncTitle = "Starting sync…";
+          this.syncMessage = "";
 
           try {
             const response = await fetch("/api/sync", {
@@ -327,35 +299,34 @@
 
             if (response.status === 202 || response.ok) {
               const runId = body && body.run_id ? body.run_id : null;
-              this.beginPolling(runId, "Refreshing IPO calls…", "Pulling the latest IPO updates (usually completes within 1–2 minutes).");
+              this.beginPolling(runId, "Checking for latest updates…", "Usually takes 1–2 minutes.");
               return;
             }
 
             if (response.status === 409) {
               const activeId = body && body.run_id ? body.run_id : null;
-              this.beginPolling(activeId, "Sync already in progress", (body && body.detail) || "Tracking live progress…");
+              this.beginPolling(activeId, "Sync already in progress…", "");
               return;
             }
 
             this.syncLoading = false;
             if (response.status === 429) {
               this.syncTone = "warning";
-              this.syncTitle = "Cooldown active";
+              this.syncTitle = "Already synced recently.";
               this.syncMessage = (body && body.detail) || "Please wait a moment before syncing again.";
             } else {
               this.syncTone = "error";
-              this.syncTitle = "Could not start sync";
-              this.syncMessage = (body && body.detail) || ("Unable to start sync right now (HTTP " + response.status + "). Please try again shortly.");
+              this.syncTitle = "Could not start sync.";
+              this.syncMessage = (body && body.detail) || "Please try again shortly.";
             }
           } catch (_) {
             this.syncLoading = false;
             this.syncTone = "error";
-            this.syncTitle = "Network error";
-            this.syncMessage = "Could not reach the server to start the sync. Please try again.";
+            this.syncTitle = "Connection error.";
+            this.syncMessage = "Please check your connection and try again.";
           }
         },
 
-        // Backwards-compatible alias in case cached HTML calls openSync()
         openSync() {
           return this.triggerSync();
         }
