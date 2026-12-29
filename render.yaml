@@ -49,3 +49,5 @@ services:
         value: "14"
       - key: PIPELINE_LOCK_STALE_MINUTES
         value: "15"
+      - key: MANUAL_SYNC_COOLDOWN_SECONDS
+        value: "60"

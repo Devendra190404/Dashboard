@@ -12,6 +12,7 @@ so a Render dyno restart or local crash never leaves the pipeline stuck.
 from __future__ import annotations
 
 import logging
+import threading
 import time
 import traceback
 from datetime import datetime, timedelta
@@ -45,6 +46,10 @@ MAX_ERROR_MESSAGE_LENGTH = 8000
 
 class PipelineBusyError(RuntimeError):
     """Another pipeline run currently owns the idempotency lock."""
+
+    def __init__(self, message: str, *, active_run_id: int | None = None) -> None:
+        super().__init__(message)
+        self.active_run_id = active_run_id
 
 
 def _build_llm_client(settings: Settings) -> LLMClient:
@@ -142,10 +147,12 @@ def acquire_pipeline_lock(
             .order_by(PipelineRun.started_at_utc.desc())
             .limit(1)
         ).first()
+        active_run_id = int(active.id) if active is not None else None
         started = ensure_utc(active.started_at_utc) if active is not None else None
         detail = f" Since {started.isoformat()}." if started else ""
         raise PipelineBusyError(
-            "A sync is already running. Wait for it to finish and try again." + detail
+            "A sync is already running. Wait for it to finish and try again." + detail,
+            active_run_id=active_run_id,
         ) from exc
 
     session.refresh(run)
@@ -202,37 +209,37 @@ def _format_failure(exc: BaseException) -> str:
 # ---------------------------------------------------------------------------
 
 
-def run_daily_pipeline(
-    trigger_source: str = "manual",
-    force_lookback_hours: int | None = None,
-) -> PipelineRunSummary:
-    """Run Agent 1 -> Agent 2 -> Agent 3 -> Agent 4 for new Telegram messages.
-
-    Returns a ``PipelineRunSummary`` for every outcome.  If the global lock is
-    already held, ``PipelineBusyError`` is raised so the HTTP layer can return
-    ``409 Conflict`` cleanly.  Non-lock failures are captured as ``FAILED`` with
-    the traceback in ``pipeline_runs.error_message`` for the audit page.
-    """
-
-    if force_lookback_hours is not None and int(force_lookback_hours) <= 0:
-        raise ValueError("force_lookback_hours must be a positive integer or None")
-
-    database.init_db()
-    settings = get_settings()
-    session = database.SessionLocal()
-    counts = _empty_counts()
+def _update_run_progress(session: Session, run_id: int, counts: dict[str, int]) -> None:
+    """Persist intermediate counts on the RUNNING row for live status polling."""
 
     try:
-        run = acquire_pipeline_lock(
-            session,
-            trigger_source,
-            stale_minutes=settings.pipeline_lock_stale_minutes,
-        )
-    except Exception:
-        session.close()
-        raise
+        run = session.get(PipelineRun, run_id)
+        if run is None or run.status != "RUNNING":
+            return
+        run.messages_fetched = int(counts.get("messages_fetched", 0))
+        run.messages_prefiltered = int(counts.get("messages_prefiltered", 0))
+        run.signals_extracted = int(counts.get("signals_extracted", 0))
+        run.signals_rejected = int(counts.get("signals_rejected", 0))
+        run.ipos_updated = int(counts.get("ipos_updated", 0))
+        session.commit()
+    except Exception:  # pragma: no cover - progress reporting must never break a run
+        try:
+            session.rollback()
+        except Exception:
+            pass
 
-    run_id = int(run.id)
+
+def _execute_daily_pipeline(
+    run_id: int,
+    *,
+    trigger_source: str,
+    force_lookback_hours: int | None,
+    settings: Settings,
+) -> PipelineRunSummary:
+    """Execute Agents 1-4 for an already-acquired ``RUNNING`` lock row."""
+
+    session = database.SessionLocal()
+    counts = _empty_counts()
     logger.info(
         "Daily pipeline started run_id=%s trigger=%s lookback=%s",
         run_id,
@@ -254,6 +261,7 @@ def run_daily_pipeline(
         prefilter = ingestion_agent.prefilter_messages(unprocessed)
         counts["messages_prefiltered"] = len(prefilter.kept)
         processed_ids = [message.telegram_message_id for message in unprocessed]
+        _update_run_progress(session, run_id, counts)
 
         # ---- Agent 2: classify in chronological batches of 10 ---------------
         signals: list[ExtractedSignal] = []
@@ -266,6 +274,7 @@ def run_daily_pipeline(
                 settings=settings,
             )
             counts["signals_extracted"] = len(signals)
+            _update_run_progress(session, run_id, counts)
 
             # ---- Agent 3: audit, reconciliation, temporal state -------------
             audit_result, reconciled = auditor_agent.run_auditor_agent(
@@ -276,6 +285,7 @@ def run_daily_pipeline(
                 settings=settings,
             )
             counts["signals_rejected"] = len(audit_result.rejected)
+            _update_run_progress(session, run_id, counts)
         else:
             reconciled = []
 
@@ -322,6 +332,90 @@ def run_daily_pipeline(
             raise
     finally:
         session.close()
+
+
+def run_daily_pipeline(
+    trigger_source: str = "manual",
+    force_lookback_hours: int | None = None,
+) -> PipelineRunSummary:
+    """Run Agent 1 -> Agent 2 -> Agent 3 -> Agent 4 for new Telegram messages.
+
+    Returns a ``PipelineRunSummary`` for every outcome.  If the global lock is
+    already held, ``PipelineBusyError`` is raised so the HTTP layer can return
+    ``409 Conflict`` cleanly.  Non-lock failures are captured as ``FAILED`` with
+    the traceback in ``pipeline_runs.error_message`` for the audit page.
+    """
+
+    if force_lookback_hours is not None and int(force_lookback_hours) <= 0:
+        raise ValueError("force_lookback_hours must be a positive integer or None")
+
+    database.init_db()
+    settings = get_settings()
+    session = database.SessionLocal()
+    try:
+        run = acquire_pipeline_lock(
+            session,
+            trigger_source,
+            stale_minutes=settings.pipeline_lock_stale_minutes,
+        )
+        run_id = int(run.id)
+    finally:
+        session.close()
+
+    return _execute_daily_pipeline(
+        run_id,
+        trigger_source=trigger_source,
+        force_lookback_hours=force_lookback_hours,
+        settings=settings,
+    )
+
+
+def start_daily_pipeline(
+    trigger_source: str = "manual",
+    force_lookback_hours: int | None = None,
+) -> PipelineRunSummary:
+    """Acquire the DB lock synchronously and run Agents 1-4 in a background thread.
+
+    Used by the one-click dashboard Sync Now button so the HTTP request returns
+    immediately (avoiding proxy/browser timeouts) while the client polls
+    ``GET /api/sync/status`` until completion.
+    """
+
+    if force_lookback_hours is not None and int(force_lookback_hours) <= 0:
+        raise ValueError("force_lookback_hours must be a positive integer or None")
+
+    database.init_db()
+    settings = get_settings()
+    session = database.SessionLocal()
+    try:
+        run = acquire_pipeline_lock(
+            session,
+            trigger_source,
+            stale_minutes=settings.pipeline_lock_stale_minutes,
+        )
+        summary = _summary_from_run(run)
+        run_id = int(run.id)
+    finally:
+        session.close()
+
+    def _worker() -> None:
+        try:
+            _execute_daily_pipeline(
+                run_id,
+                trigger_source=trigger_source,
+                force_lookback_hours=force_lookback_hours,
+                settings=settings,
+            )
+        except Exception:  # pragma: no cover - already logged/persisted inside helper
+            logger.exception("Background daily pipeline crashed run_id=%s", run_id)
+
+    thread = threading.Thread(
+        target=_worker,
+        name=f"ipo-sync-{run_id}",
+        daemon=True,
+    )
+    thread.start()
+    return summary
 
 
 # ---------------------------------------------------------------------------

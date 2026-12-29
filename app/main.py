@@ -4,10 +4,12 @@ from __future__ import annotations
 
 import hmac
 import logging
+import math
 from contextlib import asynccontextmanager
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlsplit
 
 from fastapi import Depends, FastAPI, HTTPException, Query, Request, Response, status
 from fastapi.responses import HTMLResponse, JSONResponse
@@ -17,9 +19,9 @@ from sqlalchemy.orm import Session, selectinload
 
 from . import database
 from .agents.publisher_agent import compute_dashboard_summary
-from .config import ensure_utc, format_ist, format_ist_time, get_settings
+from .config import ensure_utc, format_ist, format_ist_time, get_settings, utcnow
 from .models import IPODecision, IPODecisionHistory, PipelineRun
-from .orchestrator import PipelineBusyError, run_daily_pipeline
+from .orchestrator import PipelineBusyError, run_daily_pipeline, start_daily_pipeline
 from .schemas.pipeline import PipelineRunSummary
 
 logger = logging.getLogger(__name__)
@@ -191,6 +193,8 @@ def _run_view(run: PipelineRun) -> dict[str, Any]:
 
 def _run_api(run: PipelineRun) -> dict[str, Any]:
     duration = _duration_seconds(run.started_at_utc, run.finished_at_utc)
+    if duration is None and run.status == "RUNNING":
+        duration = max(0.0, (utcnow() - ensure_utc(run.started_at_utc)).total_seconds())
     return {
         "id": run.id,
         "trigger_source": run.trigger_source,
@@ -205,6 +209,44 @@ def _run_api(run: PipelineRun) -> dict[str, Any]:
         "ipos_updated": run.ipos_updated,
         "error_message": run.error_message,
     }
+
+
+def _active_running_run(db: Session, *, stale_minutes: int) -> PipelineRun | None:
+    """Return a non-stale RUNNING pipeline row if one currently holds the lock."""
+
+    cutoff = utcnow() - timedelta(minutes=max(1, int(stale_minutes)))
+    return db.scalars(
+        select(PipelineRun)
+        .where(
+            PipelineRun.status == "RUNNING",
+            PipelineRun.started_at_utc >= cutoff,
+        )
+        .order_by(PipelineRun.started_at_utc.desc(), PipelineRun.id.desc())
+        .limit(1)
+    ).first()
+
+
+def _manual_sync_cooldown_remaining(db: Session, *, cooldown_seconds: int) -> int:
+    """Seconds remaining before another one-click manual sync is permitted."""
+
+    if cooldown_seconds <= 0:
+        return 0
+    latest_completed = db.scalars(
+        select(PipelineRun)
+        .where(PipelineRun.status.in_(("SUCCESS", "PARTIAL")))
+        .order_by(PipelineRun.finished_at_utc.desc(), PipelineRun.id.desc())
+        .limit(1)
+    ).first()
+    if latest_completed is None:
+        return 0
+    finished_at = ensure_utc(
+        latest_completed.finished_at_utc or latest_completed.started_at_utc
+    )
+    elapsed = (utcnow() - finished_at).total_seconds()
+    remaining = cooldown_seconds - elapsed
+    if remaining <= 0:
+        return 0
+    return int(math.ceil(remaining))
 
 
 def _load_decisions(db: Session, status_filter: str | None = None) -> list[IPODecision]:
@@ -251,6 +293,9 @@ def dashboard_page(request: Request, db: Session = Depends(database.get_db)):
     decision_views = [_decision_view(decision) for decision in decisions]
     recent_runs = _load_runs(db, limit=1)
     latest_run = _run_view(recent_runs[0]) if recent_runs else None
+    active_run = _active_running_run(
+        db, stale_minutes=settings.pipeline_lock_stale_minutes
+    )
 
     counts = {
         "APPLY": sum(1 for item in decision_views if item["current_status"] == "APPLY"),
@@ -267,6 +312,7 @@ def dashboard_page(request: Request, db: Session = Depends(database.get_db)):
         "decisions": decision_views,
         "counts": counts,
         "latest_run": latest_run,
+        "active_run_id": int(active_run.id) if active_run is not None else None,
         "active_apply_days": settings.dashboard_active_apply_days,
         "generated_at_ist": format_ist_time(summary.generated_at_utc),
     }
@@ -279,6 +325,9 @@ def logs_page(request: Request, db: Session = Depends(database.get_db)):
     runs = _load_runs(db, limit=100)
     run_views = [_run_view(run) for run in runs]
     summary = compute_dashboard_summary(db, settings=settings)
+    active_run = _active_running_run(
+        db, stale_minutes=settings.pipeline_lock_stale_minutes
+    )
     status_counts = {
         key: sum(1 for run in run_views if run["status"] == key)
         for key in ("SUCCESS", "PARTIAL", "FAILED", "RUNNING")
@@ -290,6 +339,7 @@ def logs_page(request: Request, db: Session = Depends(database.get_db)):
         "runs": run_views,
         "status_counts": status_counts,
         "summary": summary,
+        "active_run_id": int(active_run.id) if active_run is not None else None,
     }
     return templates.TemplateResponse(request=request, name="logs.html", context=context)
 
@@ -339,6 +389,124 @@ def api_runs(
     runs = _load_runs(db, limit=limit)
     items = [_run_api(run) for run in runs]
     return {"count": len(items), "items": items}
+
+
+# ---------------------------------------------------------------------------
+# One-click dashboard sync (same-origin + cooldown + background execution)
+# ---------------------------------------------------------------------------
+
+
+def _verify_same_origin_dashboard_request(request: Request) -> None:
+    """Reject cross-site form posts without forcing users to paste CRON_SECRET."""
+
+    trigger = request.headers.get("x-sync-trigger", "").strip().lower()
+    if trigger != "dashboard":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Missing dashboard sync header (X-Sync-Trigger: dashboard).",
+        )
+
+    expected_host = (request.headers.get("host") or request.url.netloc or "").strip().lower()
+    origin = request.headers.get("origin", "").strip()
+    referer = request.headers.get("referer", "").strip()
+    candidate = origin or referer
+    if candidate and expected_host:
+        parsed_host = urlsplit(candidate).netloc.strip().lower()
+        if not parsed_host or parsed_host != expected_host:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Cross-origin sync requests are not allowed.",
+            )
+
+
+@app.post("/api/sync", status_code=status.HTTP_202_ACCEPTED, tags=["sync"])
+def trigger_dashboard_sync(
+    request: Request,
+    db: Session = Depends(database.get_db),
+):
+    """One-click background sync for the dashboard Sync Now button.
+
+    Uses the server's configured Telegram & LLM credentials without requiring
+    the user to paste ``CRON_SECRET`` into the browser.  Protected by:
+    - same-origin + custom header check (CSRF guard)
+    - DB singleton lock (no overlapping runs)
+    - short cooldown after a successful/partial run (protects free-tier quota)
+    """
+
+    _verify_same_origin_dashboard_request(request)
+    settings = get_settings()
+
+    active = _active_running_run(db, stale_minutes=settings.pipeline_lock_stale_minutes)
+    if active is not None:
+        return JSONResponse(
+            status_code=status.HTTP_409_CONFLICT,
+            content={
+                "detail": "A sync is already running. Showing live progress.",
+                "run_id": int(active.id),
+                "status": "RUNNING",
+            },
+        )
+
+    cooldown_remaining = _manual_sync_cooldown_remaining(
+        db, cooldown_seconds=settings.manual_sync_cooldown_seconds
+    )
+    if cooldown_remaining > 0:
+        return JSONResponse(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            headers={"Retry-After": str(cooldown_remaining)},
+            content={
+                "detail": (
+                    f"Just synced! Please wait {cooldown_remaining}s before syncing again."
+                ),
+                "retry_after_seconds": cooldown_remaining,
+            },
+        )
+
+    try:
+        summary = start_daily_pipeline(trigger_source="manual")
+    except PipelineBusyError as exc:
+        return JSONResponse(
+            status_code=status.HTTP_409_CONFLICT,
+            content={
+                "detail": str(exc),
+                "run_id": exc.active_run_id,
+                "status": "RUNNING",
+            },
+        )
+
+    return JSONResponse(
+        status_code=status.HTTP_202_ACCEPTED,
+        content=summary.model_dump(mode="json"),
+    )
+
+
+@app.get("/api/sync/status", tags=["sync"])
+def api_sync_status(
+    run_id: int | None = Query(default=None, ge=1),
+    db: Session = Depends(database.get_db),
+) -> dict[str, Any]:
+    """Poll the active or most recent pipeline run for live dashboard progress."""
+
+    settings = get_settings()
+    target_run: PipelineRun | None
+    if run_id is not None:
+        target_run = db.get(PipelineRun, run_id)
+    else:
+        recent = _load_runs(db, limit=1)
+        target_run = recent[0] if recent else None
+
+    active = _active_running_run(db, stale_minutes=settings.pipeline_lock_stale_minutes)
+    cooldown_remaining = _manual_sync_cooldown_remaining(
+        db, cooldown_seconds=settings.manual_sync_cooldown_seconds
+    )
+    return {
+        "status": target_run.status if target_run is not None else "IDLE",
+        "is_running": active is not None,
+        "run_id": int(target_run.id) if target_run is not None else None,
+        "active_run_id": int(active.id) if active is not None else None,
+        "cooldown_seconds": cooldown_remaining,
+        "run": _run_api(target_run) if target_run is not None else None,
+    }
 
 
 # ---------------------------------------------------------------------------

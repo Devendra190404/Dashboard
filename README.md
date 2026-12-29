@@ -142,7 +142,8 @@ Sign in interactively (phone, login code, 2FA if enabled). The Telegram **user a
 | `TELEGRAM_CHANNEL` | Yes | `@username` or numeric ID |
 | `LLM_API_KEY`, `LLM_BASE_URL`, `LLM_MODEL` | Yes | Defaults to Google AI Studio `gemini-3.5-flash-lite`. |
 | `LLM_REQUEST_DELAY_SECONDS` | No (4.0) | Global spacing between LLM calls for free-tier rate limits. |
-| `CRON_SECRET` | Yes | Protects `POST /api/cron/daily-sync` and unlocks Sync Now. Generate with `openssl rand -hex 32`. |
+| `CRON_SECRET` | Yes | Protects `POST /api/cron/daily-sync` (GitHub Actions / automation). Generate with `openssl rand -hex 32`. |
+| `MANUAL_SYNC_COOLDOWN_SECONDS` | No (60) | Cooldown after a successful/partial run before the one-click Sync Now button can trigger again (`0` disables). |
 | `TELEGRAM_BOOTSTRAP_DAYS` | No (7) | First-run fetch window when no message has been processed. |
 | `TELEGRAM_REPLY_DEPTH` | No (3) | Reply ancestors resolved from batch → DB → Telegram API. |
 | `DASHBOARD_ACTIVE_APPLY_DAYS` | No (14) | Active APPLY KPI window. |
@@ -236,7 +237,14 @@ GitHub's scheduled workflows can be delayed by a few minutes during peak load; t
 
 ### 4. Sync Now button
 
-The dashboard's **Sync Now** button opens a modal asking for `CRON_SECRET`, sends the same protected POST with a spinner, reports `401` / `409` / `5xx` errors inline, and reloads on success. The secret is only held in Alpine component state for the request and is never written to browser storage.
+The dashboard's **Sync Now** button triggers `POST /api/sync` directly in **one click** (no `CRON_SECRET` prompt needed). It starts Agents 1–4 in a background thread, polls `GET /api/sync/status` every 2.5 seconds with live progress counts, and reloads the dashboard automatically on completion.
+
+To protect free-tier Telegram/LLM quota without a password modal, `POST /api/sync` enforces:
+- Same-origin + `X-Sync-Trigger: dashboard` header check (blocks cross-site form posts).
+- The DB singleton lock (attaches to the live run if one is already running).
+- A short post-success cooldown (`MANUAL_SYNC_COOLDOWN_SECONDS`, default `60`).
+
+`POST /api/cron/daily-sync` remains strictly protected by `Authorization: Bearer <CRON_SECRET>` for GitHub Actions and external callers.
 
 ---
 
@@ -249,6 +257,8 @@ The dashboard's **Sync Now** button opens a modal asking for `CRON_SECRET`, send
 | `GET` | `/health` | — | `{"status":"ok"}` — lightweight wake-up probe. |
 | `GET` | `/api/ipos?status=APPLY` | — | IPO decisions sorted by `last_updated_at_utc` desc. `status` ∈ `APPLY`, `WATCH`, `AVOID`, `ALL` (omit for all). Invalid → `400`. |
 | `GET` | `/api/runs?limit=20` | — | Recent pipeline runs (`limit` 1–100). |
+| `POST` | `/api/sync` | Same-origin + `X-Sync-Trigger: dashboard` | Starts Agents 1–4 in the background (`202 Accepted`) for the one-click Sync Now button. `403` cross-origin/missing header, `409` already running (includes `run_id`), `429` cooldown active. |
+| `GET` | `/api/sync/status?run_id=...` | — | Live status & progress counts for the active or latest pipeline run (used for polling). |
 | `POST` | `/api/cron/daily-sync` | `Authorization: Bearer <CRON_SECRET>` | Runs Agents 1–4 and returns `PipelineRunSummary`. `401` bad/missing token, `409` pipeline lock busy, `500` with the summary body when the run status is `FAILED`, `503` if `CRON_SECRET` is not configured on the server. |
 
 Interactive OpenAPI docs: `/docs`.

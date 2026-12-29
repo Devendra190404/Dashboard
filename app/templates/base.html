@@ -74,7 +74,8 @@
 <body
   class="min-h-screen bg-slate-100 font-sans text-slate-900 antialiased selection:text-slate-950 dark:bg-[#070b12] dark:text-slate-100"
   x-data="appShell()"
-  :class="{ 'overflow-hidden': syncOpen }"
+  data-active-run-id="{{ active_run_id or '' }}"
+  x-init="initSyncState()"
 >
   <a href="#main-content" class="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[60] focus:rounded-lg focus:bg-emerald-400 focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-slate-950">Skip to content</a>
 
@@ -130,6 +131,41 @@
   </header>
 
   <main id="main-content" class="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
+    <!-- Live one-click sync status banner -->
+    <div x-show="syncVisible" x-cloak x-transition.opacity.duration.150ms
+         class="mb-5 overflow-hidden rounded-2xl border shadow-sm"
+         :class="{
+           'border-emerald-300 bg-emerald-50 text-emerald-950 dark:border-emerald-400/25 dark:bg-emerald-500/10 dark:text-emerald-100': syncTone === 'success',
+           'border-sky-300 bg-sky-50 text-sky-950 dark:border-sky-400/25 dark:bg-sky-500/10 dark:text-sky-100': syncTone === 'running',
+           'border-amber-300 bg-amber-50 text-amber-950 dark:border-amber-400/25 dark:bg-amber-500/10 dark:text-amber-100': syncTone === 'warning',
+           'border-rose-300 bg-rose-50 text-rose-950 dark:border-rose-400/25 dark:bg-rose-500/10 dark:text-rose-100': syncTone === 'error'
+         }"
+         role="status" aria-live="polite">
+      <div class="flex items-start justify-between gap-3 px-4 py-3 text-xs leading-relaxed sm:px-5">
+        <div class="flex items-start gap-2.5">
+          <svg x-show="syncLoading" x-cloak viewBox="0 0 24 24" class="mt-0.5 h-4 w-4 shrink-0 animate-spin" fill="none" aria-hidden="true">
+            <circle cx="12" cy="12" r="9" stroke="currentColor" stroke-opacity="0.25" stroke-width="3"></circle>
+            <path d="M21 12a9 9 0 0 0-9-9" stroke="currentColor" stroke-width="3" stroke-linecap="round"></path>
+          </svg>
+          <svg x-show="!syncLoading && syncTone === 'success'" x-cloak viewBox="0 0 24 24" class="mt-0.5 h-4 w-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M20 6 9 17l-5-5"></path>
+          </svg>
+          <svg x-show="!syncLoading && (syncTone === 'error' || syncTone === 'warning')" x-cloak viewBox="0 0 24 24" class="mt-0.5 h-4 w-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 9v4M12 17h.01M10.3 3.9 2.5 17.5A2 2 0 0 0 4.2 20.5h15.6a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"></path>
+          </svg>
+          <div>
+            <p class="font-bold" x-text="syncTitle"></p>
+            <p class="mt-0.5 opacity-90" x-text="syncMessage"></p>
+          </div>
+        </div>
+        <button x-show="!syncLoading" type="button" @click="dismissSyncBanner()"
+                class="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg opacity-70 transition hover:bg-black/5 hover:opacity-100 dark:hover:bg-white/10"
+                aria-label="Dismiss sync status">
+          <svg viewBox="0 0 24 24" class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg>
+        </button>
+      </div>
+    </div>
+
     {% block content %}{% endblock %}
   </main>
 
@@ -140,74 +176,6 @@
     </div>
   </footer>
 
-  <!-- Sync Now modal (Alpine) -->
-  <div x-show="syncOpen" x-cloak x-transition.opacity.duration.150ms
-       class="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6"
-       role="dialog" aria-modal="true" aria-labelledby="sync-modal-title"
-       @keydown.escape.window="closeSync()">
-    <div class="absolute inset-0 bg-slate-950/70 backdrop-blur-sm" @click="closeSync()" aria-hidden="true"></div>
-    <div class="relative z-10 w-full max-w-md overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl dark:border-white/10 dark:bg-[#0d1420]"
-         x-transition.scale.origin.center.duration.150ms>
-      <div class="h-1 w-full bg-gradient-to-r from-emerald-400 via-teal-400 to-sky-400"></div>
-      <div class="p-6">
-        <div class="flex items-start justify-between gap-4">
-          <div class="flex items-start gap-3">
-            <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-100 text-emerald-700 dark:bg-emerald-400/15 dark:text-emerald-300">
-              <svg viewBox="0 0 24 24" class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2 4.5 13.5H11l-1 8.5 8.5-11.5H12l1-8.5Z"></path></svg>
-            </span>
-            <div>
-              <h2 id="sync-modal-title" class="text-base font-bold tracking-tight text-slate-950 dark:text-white">Run a live sync now</h2>
-              <p class="mt-1 text-xs leading-relaxed text-slate-500 dark:text-slate-400">Fetches new Telegram messages, runs Agents 2–4, and refreshes this dashboard. Takes roughly 15–90 seconds.</p>
-            </div>
-          </div>
-          <button type="button" @click="closeSync()" :disabled="syncLoading"
-                  class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-slate-400 transition hover:bg-slate-100 hover:text-slate-900 disabled:cursor-not-allowed disabled:opacity-40 dark:hover:bg-white/10 dark:hover:text-white"
-                  aria-label="Close sync dialog">
-            <svg viewBox="0 0 24 24" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg>
-          </button>
-        </div>
-
-        <form class="mt-5 space-y-4" @submit.prevent="triggerSync()">
-          <div>
-            <label for="cron-secret-input" class="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-300">CRON_SECRET</label>
-            <input id="cron-secret-input" x-ref="secretInput" x-model="secret" type="password"
-                   autocomplete="off" autocapitalize="off" spellcheck="false" :disabled="syncLoading"
-                   placeholder="Paste the secret configured on Render"
-                   class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 font-mono text-sm text-slate-950 shadow-sm outline-none transition placeholder:font-sans placeholder:text-slate-400 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/25 disabled:cursor-not-allowed disabled:opacity-60 dark:border-white/10 dark:bg-slate-950/60 dark:text-white dark:placeholder:text-slate-500 dark:focus:border-emerald-400">
-            <p class="mt-1.5 text-[11px] leading-relaxed text-slate-500 dark:text-slate-400">Sent only to this app over HTTPS as <code class="rounded bg-slate-100 px-1 py-0.5 font-mono text-[10px] text-slate-700 dark:bg-white/10 dark:text-slate-200">Authorization: Bearer …</code>. It is never saved in browser storage.</p>
-          </div>
-
-          <div x-show="syncError" x-cloak role="alert"
-               class="rounded-xl border border-rose-300 bg-rose-50 px-3.5 py-3 text-xs leading-relaxed text-rose-800 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-200">
-            <p class="font-semibold">Sync request failed</p>
-            <p class="mt-1 break-words" x-text="syncError"></p>
-          </div>
-
-          <div x-show="syncMessage" x-cloak role="status"
-               class="rounded-xl border border-emerald-300 bg-emerald-50 px-3.5 py-3 text-xs font-medium leading-relaxed text-emerald-800 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-200">
-            <span class="inline-flex items-center gap-2">
-              <svg viewBox="0 0 24 24" class="h-4 w-4 animate-spin" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-opacity="0.25" stroke-width="3"></circle><path d="M21 12a9 9 0 0 0-9-9" stroke="currentColor" stroke-width="3" stroke-linecap="round"></path></svg>
-              <span x-text="syncMessage"></span>
-            </span>
-          </div>
-
-          <div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-            <button type="button" @click="closeSync()" :disabled="syncLoading"
-                    class="inline-flex items-center justify-center rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-white/10 dark:bg-white/[0.04] dark:text-slate-200 dark:hover:bg-white/[0.08]">
-              Cancel
-            </button>
-            <button type="submit" :disabled="syncLoading || !secret.trim()"
-                    class="inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-500 px-4 py-2.5 text-sm font-bold text-slate-950 shadow-lg shadow-emerald-500/20 transition hover:bg-emerald-400 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 focus-visible:ring-offset-2 focus-visible:ring-offset-white disabled:cursor-not-allowed disabled:opacity-50 dark:focus-visible:ring-offset-[#0d1420]">
-              <svg x-show="syncLoading" x-cloak viewBox="0 0 24 24" class="h-4 w-4 animate-spin" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-opacity="0.25" stroke-width="3"></circle><path d="M21 12a9 9 0 0 0-9-9" stroke="currentColor" stroke-width="3" stroke-linecap="round"></path></svg>
-              <svg x-show="!syncLoading" viewBox="0 0 24 24" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2 4.5 13.5H11l-1 8.5 8.5-11.5H12l1-8.5Z"></path></svg>
-              <span x-text="syncLoading ? 'Syncing…' : 'Run Sync'"></span>
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>
-  </div>
-
   <script>
     function appShell() {
       return {
@@ -216,12 +184,16 @@
         search: "",
         visibleCount: 0,
 
-        // Sync modal
-        syncOpen: false,
-        secret: "",
+        // One-click live sync state (no secret prompt required)
         syncLoading: false,
-        syncError: "",
+        syncVisible: false,
+        syncTone: "running",
+        syncTitle: "",
         syncMessage: "",
+        syncRunId: null,
+        syncStartedAtMs: null,
+        _pollTimer: null,
+        _pollStartedMs: null,
 
         cardVisible(el) {
           const status = el.dataset.status || "";
@@ -240,80 +212,172 @@
           this.visibleCount = count;
         },
 
-        openSync() {
-          if (this.syncLoading) return;
-          this.secret = "";
-          this.syncError = "";
-          this.syncMessage = "";
-          this.syncOpen = true;
-          setTimeout(() => {
-            if (this.$refs.secretInput) this.$refs.secretInput.focus();
-          }, 80);
+        initSyncState() {
+          const activeId = (document.body.dataset.activeRunId || "").trim();
+          if (activeId) {
+            const parsed = parseInt(activeId, 10);
+            if (!Number.isNaN(parsed) && parsed > 0) {
+              this.beginPolling(parsed, "Sync already in progress", "Connecting to the active Telegram sync…");
+            }
+          }
         },
 
-        closeSync() {
+        dismissSyncBanner() {
           if (this.syncLoading) return;
-          this.syncOpen = false;
-          this.secret = "";
-          this.syncError = "";
+          this.syncVisible = false;
+          this.syncTitle = "";
           this.syncMessage = "";
+        },
+
+        stopPolling() {
+          if (this._pollTimer) {
+            clearInterval(this._pollTimer);
+            this._pollTimer = null;
+          }
+        },
+
+        formatProgress(run) {
+          const elapsed = this.syncStartedAtMs
+            ? Math.max(0, Math.round((Date.now() - this.syncStartedAtMs) / 1000))
+            : (run && typeof run.duration_seconds === "number" ? Math.round(run.duration_seconds) : 0);
+          const timeLabel = elapsed > 0 ? elapsed + "s elapsed" : "just started";
+          if (!run) {
+            return "Fetching latest Telegram messages… (" + timeLabel + ")";
+          }
+          const fetched = Number(run.messages_fetched || 0);
+          const prefiltered = Number(run.messages_prefiltered || 0);
+          const extracted = Number(run.signals_extracted || 0);
+          const rejected = Number(run.signals_rejected || 0);
+          if (extracted > 0) {
+            return fetched + " fetched · " + prefiltered + " IPO-related · " + extracted + " signals extracted · " + rejected + " filtered by auditor (" + timeLabel + ")";
+          }
+          if (fetched > 0) {
+            return fetched + " fetched · " + prefiltered + " sent to AI classifier… (" + timeLabel + ")";
+          }
+          return "Connecting to Telegram & checking for new messages… (" + timeLabel + ")";
+        },
+
+        beginPolling(runId, title, initialMessage) {
+          this.stopPolling();
+          this.syncRunId = runId;
+          this.syncLoading = true;
+          this.syncVisible = true;
+          this.syncTone = "running";
+          this.syncTitle = title;
+          this.syncMessage = initialMessage;
+          this.syncStartedAtMs = Date.now();
+          this._pollStartedMs = Date.now();
+
+          const pollOnce = async () => {
+            if (Date.now() - this._pollStartedMs > 300000) {
+              this.stopPolling();
+              this.syncLoading = false;
+              this.syncTone = "warning";
+              this.syncTitle = "Sync is still running in the background";
+              this.syncMessage = "Taking longer than 5 minutes (likely a large backlog). Check Pipeline Logs for progress.";
+              return;
+            }
+            try {
+              const url = this.syncRunId
+                ? "/api/sync/status?run_id=" + encodeURIComponent(String(this.syncRunId))
+                : "/api/sync/status";
+              const res = await fetch(url, { headers: { "Accept": "application/json" } });
+              if (!res.ok) return;
+              const data = await res.json();
+              const run = data && data.run ? data.run : null;
+              const status = (data && data.status) || "IDLE";
+
+              if (status === "RUNNING") {
+                this.syncMessage = this.formatProgress(run);
+                return;
+              }
+
+              this.stopPolling();
+              this.syncLoading = false;
+              if (status === "SUCCESS") {
+                const updated = run ? Number(run.ipos_updated || 0) : 0;
+                const fetched = run ? Number(run.messages_fetched || 0) : 0;
+                this.syncTone = "success";
+                this.syncTitle = "Sync complete — reloading latest data";
+                this.syncMessage = fetched + " messages checked · " + updated + " IPO" + (updated === 1 ? "" : "s") + " updated.";
+                setTimeout(() => window.location.reload(), 800);
+              } else if (status === "PARTIAL") {
+                this.syncTone = "warning";
+                this.syncTitle = "Sync finished partially";
+                this.syncMessage = "Some batches were saved. Reloading dashboard…";
+                setTimeout(() => window.location.reload(), 1200);
+              } else if (status === "FAILED") {
+                const errLine = (run && run.error_message)
+                  ? String(run.error_message).split("\n")[0].slice(0, 300)
+                  : "Unknown error";
+                this.syncTone = "error";
+                this.syncTitle = "Sync failed";
+                this.syncMessage = errLine + " — open Pipeline Logs for the full traceback.";
+              } else {
+                this.syncVisible = false;
+              }
+            } catch (_) {
+              // Transient hiccup while polling; next tick retries cleanly.
+            }
+          };
+
+          pollOnce();
+          this._pollTimer = setInterval(pollOnce, 2500);
         },
 
         async triggerSync() {
-          const token = this.secret.trim();
-          if (!token) {
-            this.syncError = "Enter the CRON_SECRET configured on Render.";
-            return;
-          }
+          if (this.syncLoading) return;
           this.syncLoading = true;
-          this.syncError = "";
-          this.syncMessage = "Waking Render and syncing Telegram. This can take up to a minute if the service was asleep…";
+          this.syncVisible = true;
+          this.syncTone = "running";
+          this.syncTitle = "Starting live Telegram sync…";
+          this.syncMessage = "Triggering Agents 1–4 with no password needed.";
 
-          const controller = new AbortController();
-          const timeoutId = setTimeout(() => controller.abort(), 300000);
           try {
-            const response = await fetch("/api/cron/daily-sync", {
+            const response = await fetch("/api/sync", {
               method: "POST",
               headers: {
-                "Authorization": "Bearer " + token,
                 "Accept": "application/json",
-                "X-Trigger-Source": "manual"
-              },
-              signal: controller.signal
+                "X-Sync-Trigger": "dashboard"
+              }
             });
 
             let body = null;
             try { body = await response.json(); } catch (_) { body = null; }
 
-            if (response.ok) {
-              this.syncMessage = "Sync complete. Reloading the dashboard…";
-              window.location.reload();
+            if (response.status === 202 || response.ok) {
+              const runId = body && body.run_id ? body.run_id : null;
+              this.beginPolling(runId, "Syncing Telegram & auditing calls…", "Fetching new messages from Telegram (usually completes within 1–2 minutes).");
               return;
             }
 
             if (response.status === 409) {
-              this.syncError = (body && body.detail) || "A sync is already running. Wait a moment and refresh.";
-            } else if (response.status === 401) {
-              this.syncError = "Incorrect CRON_SECRET. Check the value configured on Render.";
-            } else if (response.status === 503) {
-              this.syncError = (body && body.detail) || "CRON_SECRET is not configured on the server.";
-            } else if (body && body.detail) {
-              this.syncError = typeof body.detail === "string" ? body.detail : JSON.stringify(body.detail);
-            } else if (body && body.error_message) {
-              this.syncError = String(body.error_message).split("\n")[0].slice(0, 400);
-            } else {
-              this.syncError = "Sync failed with HTTP " + response.status + ". Check /logs for details.";
+              const activeId = body && body.run_id ? body.run_id : null;
+              this.beginPolling(activeId, "Sync already in progress", (body && body.detail) || "Tracking live progress…");
+              return;
             }
-          } catch (error) {
-            if (error && error.name === "AbortError") {
-              this.syncError = "The browser timed out waiting for Render. The sync may still be running server-side; check Pipeline Logs in a minute.";
-            } else {
-              this.syncError = "Network error while contacting this app. Check your connection and try again.";
-            }
-          } finally {
-            clearTimeout(timeoutId);
+
             this.syncLoading = false;
+            if (response.status === 429) {
+              this.syncTone = "warning";
+              this.syncTitle = "Cooldown active";
+              this.syncMessage = (body && body.detail) || "Please wait a moment before syncing again.";
+            } else {
+              this.syncTone = "error";
+              this.syncTitle = "Could not start sync";
+              this.syncMessage = (body && body.detail) || ("HTTP " + response.status + " — check Pipeline Logs.");
+            }
+          } catch (_) {
+            this.syncLoading = false;
+            this.syncTone = "error";
+            this.syncTitle = "Network error";
+            this.syncMessage = "Could not reach the server to start the sync. Please try again.";
           }
+        },
+
+        // Backwards-compatible alias in case cached HTML calls openSync()
+        openSync() {
+          return this.triggerSync();
         }
       };
     }

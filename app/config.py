@@ -70,6 +70,7 @@ class Settings(BaseSettings):
 
     # Pipeline reliability knobs.
     pipeline_lock_stale_minutes: int = Field(default=15, ge=1, le=1440)
+    manual_sync_cooldown_seconds: int = Field(default=60, ge=0, le=3600)
     dashboard_active_apply_days: int = Field(default=14, ge=1, le=365)
 
     @field_validator("telegram_api_id", mode="before")

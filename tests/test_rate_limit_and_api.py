@@ -419,17 +419,17 @@ def test_dashboard_html_renders_banner_kpis_tabs_cards_and_history(api_env) -> N
     assert response.headers["content-type"].startswith("text/html")
     html = response.text
 
-    # Dark-by-default theme + light toggle + modal wiring.
+    # Dark-by-default theme + light toggle + one-click live sync wiring.
     assert '<html lang="en" class="dark">' in html
     assert 'id="themeToggle"' in html
     assert "localStorage.getItem(\"ipo-theme\")" in html
     assert 'x-data="appShell()"' in html
     assert 'id="sync-now-button"' in html
-    assert "CRON_SECRET" in html
-    assert 'id="cron-secret-input"' in html
-    assert 'type="password"' in html
-    assert "/api/cron/daily-sync" in html
-    assert "X-Trigger-Source" in html
+    assert 'id="cron-secret-input"' not in html
+    assert 'type="password"' not in html
+    assert "/api/sync" in html
+    assert "/api/sync/status" in html
+    assert "X-Sync-Trigger" in html
 
     # Banner: last successful sync IST + next 3:00 PM IST run + scanned count.
     assert "Daily sync · 3:00 PM IST" in html
@@ -874,3 +874,157 @@ def test_cron_endpoint_returns_non_2xx_with_summary_when_run_failed(
 def test_favicon_returns_no_content(api_env) -> None:
     client, _cfg, _engine = api_env
     assert client.get("/favicon.ico").status_code == 204
+
+
+# ---------------------------------------------------------------------------
+# One-click dashboard sync (/api/sync and /api/sync/status)
+# ---------------------------------------------------------------------------
+
+
+def test_dashboard_sync_requires_header_and_same_origin(
+    api_env, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    client, _cfg, _engine = api_env
+    calls: list[str] = []
+
+    def fake_start(*, trigger_source: str = "manual") -> PipelineRunSummary:
+        calls.append(trigger_source)
+        return _summary(run_id=91, status="RUNNING", trigger_source=trigger_source, finished_at_utc=None)
+
+    monkeypatch.setattr(main_module, "start_daily_pipeline", fake_start)
+
+    missing_header = client.post("/api/sync")
+    assert missing_header.status_code == 403
+
+    bad_origin = client.post(
+        "/api/sync",
+        headers={
+            "X-Sync-Trigger": "dashboard",
+            "Origin": "https://evil.example.com",
+        },
+    )
+    assert bad_origin.status_code == 403
+    assert "Cross-origin" in bad_origin.json()["detail"]
+
+    bad_referer = client.post(
+        "/api/sync",
+        headers={
+            "X-Sync-Trigger": "dashboard",
+            "Referer": "https://evil.example.com/page",
+        },
+    )
+    assert bad_referer.status_code == 403
+    assert calls == []
+
+    allowed = client.post(
+        "/api/sync",
+        headers={
+            "X-Sync-Trigger": "dashboard",
+            "Origin": "http://testserver",
+        },
+    )
+    assert allowed.status_code == 202
+    assert allowed.json()["run_id"] == 91
+    assert allowed.json()["status"] == "RUNNING"
+    assert calls == ["manual"]
+
+
+def test_dashboard_sync_returns_409_with_active_run_and_status_tracks_it(
+    api_env, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    client, _cfg, _engine = api_env
+    now = utcnow()
+    with database.SessionLocal() as session:
+        run = PipelineRun(
+            started_at_utc=now - timedelta(seconds=10),
+            finished_at_utc=None,
+            trigger_source="manual",
+            status="RUNNING",
+            messages_fetched=14,
+            messages_prefiltered=6,
+            signals_extracted=2,
+            signals_rejected=0,
+            ipos_updated=0,
+        )
+        session.add(run)
+        session.commit()
+        run_id = int(run.id)
+
+    conflict = client.post("/api/sync", headers={"X-Sync-Trigger": "dashboard"})
+    assert conflict.status_code == 409
+    assert conflict.json()["run_id"] == run_id
+    assert conflict.json()["status"] == "RUNNING"
+
+    status_res = client.get("/api/sync/status", params={"run_id": run_id})
+    assert status_res.status_code == 200
+    status_body = status_res.json()
+    assert status_body["status"] == "RUNNING"
+    assert status_body["is_running"] is True
+    assert status_body["run_id"] == run_id
+    assert status_body["run"]["messages_fetched"] == 14
+    assert status_body["run"]["signals_extracted"] == 2
+    assert status_body["run"]["duration_seconds"] >= 9.0
+
+    # Dashboard HTML passes active_run_id so refreshes keep polling automatically.
+    page = client.get("/")
+    assert page.status_code == 200
+    assert f'data-active-run-id="{run_id}"' in page.text
+
+
+def test_dashboard_sync_cooldown_applies_only_after_success_or_partial(
+    api_env, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    client, _cfg, _engine = api_env
+    now = utcnow()
+
+    monkeypatch.setattr(
+        main_module,
+        "start_daily_pipeline",
+        lambda *, trigger_source="manual": _summary(
+            run_id=105,
+            status="RUNNING",
+            trigger_source=trigger_source,
+            finished_at_utc=None,
+        ),
+    )
+
+    # Empty DB -> IDLE status, sync allowed.
+    idle = client.get("/api/sync/status")
+    assert idle.status_code == 200
+    assert idle.json()["status"] == "IDLE"
+    assert idle.json()["is_running"] is False
+    assert idle.json()["cooldown_seconds"] == 0
+
+    # Recent FAILED run -> immediate retry allowed (no cooldown).
+    with database.SessionLocal() as session:
+        session.add(
+            PipelineRun(
+                started_at_utc=now - timedelta(seconds=15),
+                finished_at_utc=now - timedelta(seconds=10),
+                trigger_source="manual",
+                status="FAILED",
+                error_message="RuntimeError: transient",
+            )
+        )
+        session.commit()
+
+    retry = client.post("/api/sync", headers={"X-Sync-Trigger": "dashboard"})
+    assert retry.status_code == 202
+
+    # Recent SUCCESS run -> 429 with Retry-After during default 60s cooldown.
+    with database.SessionLocal() as session:
+        session.add(
+            PipelineRun(
+                started_at_utc=now - timedelta(seconds=20),
+                finished_at_utc=now - timedelta(seconds=5),
+                trigger_source="manual",
+                status="SUCCESS",
+            )
+        )
+        session.commit()
+
+    blocked = client.post("/api/sync", headers={"X-Sync-Trigger": "dashboard"})
+    assert blocked.status_code == 429
+    assert int(blocked.headers["Retry-After"]) >= 1
+    assert blocked.json()["retry_after_seconds"] >= 1
+    assert "wait" in blocked.json()["detail"].lower()
