@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark light">
-  <meta name="description" content="Verbatim-verified IPO calls extracted from Telegram by a multi-agent audit pipeline.">
+  <meta name="description" content="Verified IPO calls and research updates, refreshed daily.">
   <title>{% block title %}{{ app_name }}{% endblock %}</title>
 
   <!-- Apply theme before first paint: dark is the default. -->
@@ -91,28 +91,11 @@
         </span>
         <span class="min-w-0">
           <span class="block truncate text-sm font-extrabold tracking-tight text-slate-950 dark:text-white">{{ app_name }}</span>
-          <span class="hidden text-[10px] font-semibold uppercase tracking-[0.18em] text-slate-500 dark:text-slate-400 sm:block">Telegram → Audit → Dashboard</span>
+          <span class="hidden text-[10px] font-semibold uppercase tracking-[0.18em] text-slate-500 dark:text-slate-400 sm:block">Verified IPO Calls</span>
         </span>
       </a>
 
-      <nav class="flex shrink-0 items-center gap-1 rounded-xl border border-slate-200 bg-slate-100/80 p-1 dark:border-white/10 dark:bg-white/[0.04]" aria-label="Primary navigation">
-        <a href="/"
-           class="rounded-lg px-2.5 py-1.5 text-xs font-semibold transition sm:px-3.5 sm:text-sm {% if active_page == 'dashboard' %}bg-white text-slate-950 shadow-sm ring-1 ring-slate-200 dark:bg-white dark:text-slate-950 dark:ring-0{% else %}text-slate-600 hover:text-slate-950 dark:text-slate-300 dark:hover:text-white{% endif %}"
-           {% if active_page == 'dashboard' %}aria-current="page"{% endif %}>Dashboard</a>
-        <a href="/logs"
-           class="rounded-lg px-2.5 py-1.5 text-xs font-semibold transition sm:px-3.5 sm:text-sm {% if active_page == 'logs' %}bg-white text-slate-950 shadow-sm ring-1 ring-slate-200 dark:bg-white dark:text-slate-950 dark:ring-0{% else %}text-slate-600 hover:text-slate-950 dark:text-slate-300 dark:hover:text-white{% endif %}"
-           {% if active_page == 'logs' %}aria-current="page"{% endif %}>
-          <span class="sm:hidden">Logs</span>
-          <span class="hidden sm:inline">Pipeline Logs</span>
-        </a>
-      </nav>
-
       <div class="flex shrink-0 items-center gap-1.5">
-        <a href="/docs" target="_blank" rel="noopener"
-           class="hidden items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-slate-500 transition hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-white/5 dark:hover:text-white lg:inline-flex">
-          API
-          <svg viewBox="0 0 24 24" class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7"></path><path d="M8 7h9v9"></path></svg>
-        </a>
         <button id="themeToggle" type="button"
                 class="flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 shadow-sm transition hover:border-slate-300 hover:text-slate-950 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 dark:border-white/10 dark:bg-white/[0.04] dark:text-slate-300 dark:hover:border-white/20 dark:hover:text-white"
                 aria-label="Toggle light and dark theme" title="Toggle light / dark theme">
@@ -171,7 +154,7 @@
 
   <footer class="mx-auto w-full max-w-7xl px-4 pb-10 pt-4 sm:px-6 lg:px-8">
     <div class="flex flex-col gap-2 border-t border-slate-200 pt-6 text-xs leading-relaxed text-slate-500 dark:border-white/[0.08] dark:text-slate-400 sm:flex-row sm:items-center sm:justify-between">
-      <p><span class="font-semibold text-slate-700 dark:text-slate-200">Anti-hallucination guard:</span> every displayed quote is verified against the raw Telegram message before publishing.</p>
+      <p><span class="font-semibold text-slate-700 dark:text-slate-200">Verified calls:</span> every displayed entry is reviewed against its source note before publishing.</p>
       <p class="shrink-0">Stored in UTC · Displayed in Asia/Kolkata (IST)</p>
     </div>
   </footer>
@@ -217,7 +200,7 @@
           if (activeId) {
             const parsed = parseInt(activeId, 10);
             if (!Number.isNaN(parsed) && parsed > 0) {
-              this.beginPolling(parsed, "Sync already in progress", "Connecting to the active Telegram sync…");
+              this.beginPolling(parsed, "Sync already in progress", "Connecting to the active sync…");
             }
           }
         },
@@ -242,19 +225,19 @@
             : (run && typeof run.duration_seconds === "number" ? Math.round(run.duration_seconds) : 0);
           const timeLabel = elapsed > 0 ? elapsed + "s elapsed" : "just started";
           if (!run) {
-            return "Fetching latest Telegram messages… (" + timeLabel + ")";
+            return "Refreshing latest IPO updates… (" + timeLabel + ")";
           }
           const fetched = Number(run.messages_fetched || 0);
           const prefiltered = Number(run.messages_prefiltered || 0);
           const extracted = Number(run.signals_extracted || 0);
           const rejected = Number(run.signals_rejected || 0);
           if (extracted > 0) {
-            return fetched + " fetched · " + prefiltered + " IPO-related · " + extracted + " signals extracted · " + rejected + " filtered by auditor (" + timeLabel + ")";
+            return fetched + " checked · " + prefiltered + " IPO-related · " + extracted + " reviewed · " + rejected + " filtered out (" + timeLabel + ")";
           }
           if (fetched > 0) {
-            return fetched + " fetched · " + prefiltered + " sent to AI classifier… (" + timeLabel + ")";
+            return fetched + " checked · " + prefiltered + " being reviewed… (" + timeLabel + ")";
           }
-          return "Connecting to Telegram & checking for new messages… (" + timeLabel + ")";
+          return "Checking for new IPO updates… (" + timeLabel + ")";
         },
 
         beginPolling(runId, title, initialMessage) {
@@ -274,7 +257,7 @@
               this.syncLoading = false;
               this.syncTone = "warning";
               this.syncTitle = "Sync is still running in the background";
-              this.syncMessage = "Taking longer than 5 minutes (likely a large backlog). Check Pipeline Logs for progress.";
+              this.syncMessage = "This update is taking a bit longer than expected. Please check back in a few minutes.";
               return;
             }
             try {
@@ -299,20 +282,17 @@
                 const fetched = run ? Number(run.messages_fetched || 0) : 0;
                 this.syncTone = "success";
                 this.syncTitle = "Sync complete — reloading latest data";
-                this.syncMessage = fetched + " messages checked · " + updated + " IPO" + (updated === 1 ? "" : "s") + " updated.";
+                this.syncMessage = fetched + " updates checked · " + updated + " IPO" + (updated === 1 ? "" : "s") + " updated.";
                 setTimeout(() => window.location.reload(), 800);
               } else if (status === "PARTIAL") {
                 this.syncTone = "warning";
                 this.syncTitle = "Sync finished partially";
-                this.syncMessage = "Some batches were saved. Reloading dashboard…";
+                this.syncMessage = "Some updates were saved. Reloading dashboard…";
                 setTimeout(() => window.location.reload(), 1200);
               } else if (status === "FAILED") {
-                const errLine = (run && run.error_message)
-                  ? String(run.error_message).split("\n")[0].slice(0, 300)
-                  : "Unknown error";
                 this.syncTone = "error";
                 this.syncTitle = "Sync failed";
-                this.syncMessage = errLine + " — open Pipeline Logs for the full traceback.";
+                this.syncMessage = "Could not complete the sync right now. Please try again shortly.";
               } else {
                 this.syncVisible = false;
               }
@@ -330,8 +310,8 @@
           this.syncLoading = true;
           this.syncVisible = true;
           this.syncTone = "running";
-          this.syncTitle = "Starting live Telegram sync…";
-          this.syncMessage = "Triggering Agents 1–4 with no password needed.";
+          this.syncTitle = "Starting live sync…";
+          this.syncMessage = "Checking for the latest IPO updates.";
 
           try {
             const response = await fetch("/api/sync", {
@@ -347,7 +327,7 @@
 
             if (response.status === 202 || response.ok) {
               const runId = body && body.run_id ? body.run_id : null;
-              this.beginPolling(runId, "Syncing Telegram & auditing calls…", "Fetching new messages from Telegram (usually completes within 1–2 minutes).");
+              this.beginPolling(runId, "Refreshing IPO calls…", "Pulling the latest IPO updates (usually completes within 1–2 minutes).");
               return;
             }
 
@@ -365,7 +345,7 @@
             } else {
               this.syncTone = "error";
               this.syncTitle = "Could not start sync";
-              this.syncMessage = (body && body.detail) || ("HTTP " + response.status + " — check Pipeline Logs.");
+              this.syncMessage = (body && body.detail) || ("Unable to start sync right now (HTTP " + response.status + "). Please try again shortly.");
             }
           } catch (_) {
             this.syncLoading = false;

@@ -24,17 +24,15 @@
               Daily sync · 3:00 PM IST
             </span>
             <span class="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-semibold text-slate-500 dark:border-white/10 dark:bg-white/[0.03] dark:text-slate-400">
-              4-agent audit pipeline
-              <span class="text-slate-300 dark:text-slate-600">·</span>
-              $0/month stack
+              Verified research feed
             </span>
           </div>
 
           <h1 class="mt-4 text-2xl font-extrabold tracking-tight text-slate-950 dark:text-white sm:text-3xl lg:text-[2.15rem] lg:leading-[1.15]">
-            Verified IPO calls, <span class="text-emerald-600 dark:text-emerald-400">straight from Telegram.</span>
+            Verified IPO calls, <span class="text-emerald-600 dark:text-emerald-400">all in one place.</span>
           </h1>
           <p class="mt-2.5 max-w-2xl text-sm leading-relaxed text-slate-600 dark:text-slate-400">
-            Admin intent extracted in English &amp; Hinglish, then locked to an exact verbatim quote before it can appear on this dashboard.
+            Track active APPLY, WATCH, and AVOID IPO calls with concise notes and chronological updates.
           </p>
 
           <div class="mt-5 flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-5">
@@ -62,11 +60,7 @@
           <div class="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] font-medium text-slate-500 dark:text-slate-400">
             <span class="inline-flex items-center gap-1.5">
               <svg viewBox="0 0 24 24" class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a4 4 0 0 1-4 4H8l-5 3V7a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4z"></path></svg>
-              {{ summary.total_messages_scanned }} message{{ '' if summary.total_messages_scanned == 1 else 's' }} scanned
-            </span>
-            <span class="inline-flex items-center gap-1.5">
-              <svg viewBox="0 0 24 24" class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"></path></svg>
-              {{ summary.total_pipeline_runs }} pipeline run{{ '' if summary.total_pipeline_runs == 1 else 's' }}
+              {{ summary.total_messages_scanned }} update{{ '' if summary.total_messages_scanned == 1 else 's' }} reviewed
             </span>
             <span class="inline-flex items-center gap-1.5">
               <svg viewBox="0 0 24 24" class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"></path></svg>
@@ -96,20 +90,14 @@
         <p><span class="font-bold">A sync is running now.</span> Started {{ latest_run.started_at_ist }}. This page shows the last completed state until it finishes.</p>
       </div>
       {% elif latest_run and latest_run.status == 'FAILED' %}
-      <div class="mt-5 flex flex-col gap-2 rounded-xl border border-rose-300 bg-rose-50 px-4 py-3 text-xs leading-relaxed text-rose-900 dark:border-rose-400/25 dark:bg-rose-400/10 dark:text-rose-200 sm:flex-row sm:items-start sm:justify-between">
-        <div class="flex items-start gap-2.5">
-          <svg viewBox="0 0 24 24" class="mt-0.5 h-4 w-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 9v4M12 17h.01M10.3 3.9 2.5 17.5A2 2 0 0 0 4.2 20.5h15.6a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"></path></svg>
-          <p><span class="font-bold">Latest pipeline run failed</span> at {{ latest_run.finished_at_ist }}. {{ latest_run.error_first_line }}</p>
-        </div>
-        <a href="/logs" class="inline-flex shrink-0 items-center gap-1 font-bold underline decoration-rose-400 underline-offset-2 hover:text-rose-700 dark:hover:text-rose-100">Inspect logs →</a>
+      <div class="mt-5 flex items-start gap-2.5 rounded-xl border border-rose-300 bg-rose-50 px-4 py-3 text-xs leading-relaxed text-rose-900 dark:border-rose-400/25 dark:bg-rose-400/10 dark:text-rose-200">
+        <svg viewBox="0 0 24 24" class="mt-0.5 h-4 w-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 9v4M12 17h.01M10.3 3.9 2.5 17.5A2 2 0 0 0 4.2 20.5h15.6a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"></path></svg>
+        <p><span class="font-bold">Latest sync could not complete</span> at {{ latest_run.finished_at_ist }}. Please try <span class="font-semibold">Sync Now</span> again shortly.</p>
       </div>
       {% elif latest_run and latest_run.status == 'PARTIAL' %}
-      <div class="mt-5 flex flex-col gap-2 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-xs leading-relaxed text-amber-900 dark:border-amber-400/25 dark:bg-amber-400/10 dark:text-amber-200 sm:flex-row sm:items-start sm:justify-between">
-        <div class="flex items-start gap-2.5">
-          <svg viewBox="0 0 24 24" class="mt-0.5 h-4 w-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 9v4M12 17h.01M10.3 3.9 2.5 17.5A2 2 0 0 0 4.2 20.5h15.6a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"></path></svg>
-          <p><span class="font-bold">Latest run finished partially</span> at {{ latest_run.finished_at_ist }}. Committed batches were saved; re-running resumes remaining messages. {{ latest_run.error_first_line }}</p>
-        </div>
-        <a href="/logs" class="inline-flex shrink-0 items-center gap-1 font-bold underline decoration-amber-400 underline-offset-2 hover:text-amber-700 dark:hover:text-amber-100">Inspect logs →</a>
+      <div class="mt-5 flex items-start gap-2.5 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-xs leading-relaxed text-amber-900 dark:border-amber-400/25 dark:bg-amber-400/10 dark:text-amber-200">
+        <svg viewBox="0 0 24 24" class="mt-0.5 h-4 w-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 9v4M12 17h.01M10.3 3.9 2.5 17.5A2 2 0 0 0 4.2 20.5h15.6a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"></path></svg>
+        <p><span class="font-bold">Latest sync finished partially</span> at {{ latest_run.finished_at_ist }}. Click <span class="font-semibold">Sync Now</span> to finish updating.</p>
       </div>
       {% endif %}
     </div>
@@ -161,37 +149,37 @@
         <span class="text-3xl font-extrabold leading-none tracking-tight text-slate-950 tabular-nums dark:text-white sm:text-4xl">{{ summary.avoid_count }}</span>
         <span class="pb-0.5 text-[11px] font-bold text-rose-700 dark:text-rose-400">explicit pass</span>
       </div>
-      <p class="relative mt-2 text-[11px] font-medium text-slate-500 dark:text-slate-400">Skipped or rejected by the channel admin</p>
+      <p class="relative mt-2 text-[11px] font-medium text-slate-500 dark:text-slate-400">Marked as skip / pass</p>
     </div>
 
     <div class="relative overflow-hidden rounded-2xl border border-slate-200 bg-white p-4 shadow-sm transition hover:border-violet-300 hover:shadow-md dark:border-white/[0.08] dark:bg-[#0d1420]/90 dark:hover:border-violet-400/25 sm:p-5">
       <div class="absolute -right-5 -top-5 h-20 w-20 rounded-full bg-violet-400/10 blur-2xl"></div>
       <div class="relative flex items-start justify-between gap-2">
-        <span class="text-[10px] font-extrabold uppercase tracking-[0.14em] text-slate-500 dark:text-slate-400 sm:text-[11px]">Hallucinations Blocked</span>
+        <span class="text-[10px] font-extrabold uppercase tracking-[0.14em] text-slate-500 dark:text-slate-400 sm:text-[11px]">Noise Filtered</span>
         <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-violet-100 text-violet-700 dark:bg-violet-400/15 dark:text-violet-300">
           <svg viewBox="0 0 24 24" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"></path><path d="m9 12 2 2 4-4"></path></svg>
         </span>
       </div>
       <div class="relative mt-3 flex items-end gap-2">
         <span class="text-3xl font-extrabold leading-none tracking-tight text-slate-950 tabular-nums dark:text-white sm:text-4xl">{{ summary.hallucinations_blocked }}</span>
-        <span class="pb-0.5 text-[11px] font-bold text-violet-700 dark:text-violet-400">rejected</span>
+        <span class="pb-0.5 text-[11px] font-bold text-violet-700 dark:text-violet-400">filtered</span>
       </div>
-      <p class="relative mt-2 text-[11px] font-medium text-slate-500 dark:text-slate-400">Bad quotes &amp; passive posts stopped by Agent 3</p>
+      <p class="relative mt-2 text-[11px] font-medium text-slate-500 dark:text-slate-400">Unverified or passive notes filtered out</p>
     </div>
 
     <div class="relative col-span-2 overflow-hidden rounded-2xl border border-slate-200 bg-white p-4 shadow-sm transition hover:border-sky-300 hover:shadow-md dark:border-white/[0.08] dark:bg-[#0d1420]/90 dark:hover:border-sky-400/25 sm:p-5 md:col-span-1">
       <div class="absolute -right-5 -top-5 h-20 w-20 rounded-full bg-sky-400/10 blur-2xl"></div>
       <div class="relative flex items-start justify-between gap-2">
-        <span class="text-[10px] font-extrabold uppercase tracking-[0.14em] text-slate-500 dark:text-slate-400 sm:text-[11px]">Messages Scanned</span>
+        <span class="text-[10px] font-extrabold uppercase tracking-[0.14em] text-slate-500 dark:text-slate-400 sm:text-[11px]">Updates Reviewed</span>
         <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-sky-100 text-sky-700 dark:bg-sky-400/15 dark:text-sky-300">
           <svg viewBox="0 0 24 24" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H8l-5 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path><path d="M8 9h8M8 13h5"></path></svg>
         </span>
       </div>
       <div class="relative mt-3 flex items-end gap-2">
         <span class="text-3xl font-extrabold leading-none tracking-tight text-slate-950 tabular-nums dark:text-white sm:text-4xl">{{ summary.total_messages_scanned }}</span>
-        <span class="pb-0.5 text-[11px] font-bold text-sky-700 dark:text-sky-400">processed</span>
+        <span class="pb-0.5 text-[11px] font-bold text-sky-700 dark:text-sky-400">reviewed</span>
       </div>
-      <p class="relative mt-2 text-[11px] font-medium text-slate-500 dark:text-slate-400">{{ summary.total_pipeline_runs }} pipeline run{{ '' if summary.total_pipeline_runs == 1 else 's' }} · watermark advances on commit</p>
+      <p class="relative mt-2 text-[11px] font-medium text-slate-500 dark:text-slate-400">Total updates reviewed to date</p>
     </div>
   </section>
 
@@ -203,7 +191,7 @@
       <div>
         <p class="text-[11px] font-extrabold uppercase tracking-[0.18em] text-emerald-700 dark:text-emerald-400">Primary view · APPLY calls first</p>
         <h2 id="decision-feed-heading" class="mt-1.5 text-2xl font-extrabold tracking-tight text-slate-950 dark:text-white sm:text-[1.7rem]">Decision Feed</h2>
-        <p class="mt-1.5 max-w-2xl text-sm leading-relaxed text-slate-600 dark:text-slate-400">Every card is backed by an exact Telegram quote. Open a card's trail to see how the call evolved chronologically.</p>
+        <p class="mt-1.5 max-w-2xl text-sm leading-relaxed text-slate-600 dark:text-slate-400">Every card includes a verified note and rationale. Open a card's trail to see how the call evolved chronologically.</p>
       </div>
 
       <div class="relative w-full lg:w-80">
@@ -325,23 +313,19 @@
                 <h3 class="mt-3 break-words text-xl font-extrabold tracking-tight text-slate-950 dark:text-white sm:text-2xl">{{ decision.ipo_name }}</h3>
                 <p class="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] font-medium text-slate-500 dark:text-slate-400">
                   <span>First seen {{ decision.first_seen_at_ist }}</span>
-                  {% if decision.latest_message_id %}
-                    <span class="text-slate-300 dark:text-slate-600">·</span>
-                    <span>Telegram message <span class="font-mono font-semibold text-slate-700 dark:text-slate-300">#{{ decision.latest_message_id }}</span></span>
-                  {% endif %}
                 </p>
               </div>
 
               <div class="flex shrink-0 flex-row flex-wrap items-center gap-2 lg:flex-col lg:items-end lg:gap-1.5">
                 <span class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-[11px] font-bold text-slate-700 dark:border-white/10 dark:bg-white/[0.04] dark:text-slate-200">
                   <svg viewBox="0 0 24 24" class="h-3.5 w-3.5 text-slate-400" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path></svg>
-                  Last evidence · {{ decision.last_updated_at_ist }}
+                  Updated · {{ decision.last_updated_at_ist }}
                 </span>
-                <span class="text-[10px] font-bold uppercase tracking-[0.12em] text-slate-400 dark:text-slate-500">Agent 2 confidence {{ decision.confidence_pct }}%</span>
+                <span class="text-[10px] font-bold uppercase tracking-[0.12em] text-slate-400 dark:text-slate-500">Confidence {{ decision.confidence_pct }}%</span>
               </div>
             </div>
 
-            <!-- Verbatim evidence -->
+            <!-- Verified note -->
             <figure class="relative mt-5 overflow-hidden rounded-xl border {{ quote_box }} py-4 pl-5 pr-4">
               <span class="absolute inset-y-0 left-0 w-1 {{ quote_bar }}" aria-hidden="true"></span>
               <blockquote class="whitespace-pre-wrap break-words font-mono text-[13px] leading-6 {{ quote_text }} sm:text-[13.5px]">
@@ -349,9 +333,7 @@
               </blockquote>
               <figcaption class="mt-2.5 flex flex-wrap items-center gap-1.5 text-[11px] font-semibold text-slate-500 dark:text-slate-400">
                 <svg viewBox="0 0 24 24" class="h-3.5 w-3.5 {{ figure_icon }}" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"></path><path d="m9 12 2 2 4-4"></path></svg>
-                Verbatim Telegram evidence
-                <span class="text-slate-300 dark:text-slate-600">·</span>
-                Quote verified deterministically by Agent 3
+                Verified note
               </figcaption>
             </figure>
 
@@ -366,7 +348,7 @@
               </div>
             </div>
 
-            <!-- Chronological audit trail -->
+            <!-- Chronological history -->
             {% if decision.history %}
             <details class="group mt-5 rounded-xl border border-slate-200 bg-slate-50/70 dark:border-white/[0.07] dark:bg-white/[0.025]">
               <summary class="flex cursor-pointer list-none flex-wrap items-center justify-between gap-2 rounded-xl px-4 py-3 text-xs font-bold text-slate-700 transition hover:bg-slate-100/70 dark:text-slate-200 dark:hover:bg-white/[0.03]">
@@ -376,8 +358,8 @@
                   <span class="rounded-full bg-slate-200/80 px-2 py-0.5 text-[10px] font-extrabold text-slate-600 dark:bg-white/10 dark:text-slate-300">{{ decision.history_count }} event{{ '' if decision.history_count == 1 else 's' }}</span>
                 </span>
                 <span class="inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-500 dark:text-slate-400">
-                  <span class="group-open:hidden">Expand audit trail</span>
-                  <span class="hidden group-open:inline">Collapse trail</span>
+                  <span class="group-open:hidden">Expand history</span>
+                  <span class="hidden group-open:inline">Collapse history</span>
                   <svg viewBox="0 0 24 24" class="h-4 w-4 transition-transform duration-200 group-open:rotate-180" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg>
                 </span>
               </summary>
@@ -403,7 +385,6 @@
                         <span class="rounded-md bg-rose-500 px-2 py-0.5 text-[10px] font-extrabold tracking-wide text-white">{{ event.decision }}</span>
                       {% endif %}
                       <span class="text-[11px] font-bold text-slate-700 dark:text-slate-200">{{ event.posted_at_ist }}</span>
-                      <span class="font-mono text-[10px] text-slate-400 dark:text-slate-500">MSG #{{ event.telegram_message_id }}</span>
                       {% if loop.last %}
                         <span class="ml-auto rounded-full border border-emerald-300 bg-emerald-50 px-2 py-0.5 text-[10px] font-extrabold text-emerald-700 dark:border-emerald-400/25 dark:bg-emerald-400/10 dark:text-emerald-300">Latest</span>
                       {% endif %}
@@ -411,12 +392,6 @@
 
                     <p class="mt-2 whitespace-pre-wrap break-words rounded-lg border border-slate-200 bg-white px-3 py-2 font-mono text-[12px] leading-5 text-slate-700 dark:border-white/[0.07] dark:bg-slate-950/40 dark:text-slate-200">“{{ event.evidence_quote }}”</p>
                     <p class="mt-1.5 text-xs leading-relaxed text-slate-500 dark:text-slate-400">{{ event.rationale }}</p>
-
-                    <div class="mt-1.5 flex flex-wrap items-center gap-1.5 text-[10px] text-slate-400 dark:text-slate-500">
-                      <svg viewBox="0 0 24 24" class="h-3 w-3" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"></path><path d="m9 12 2 2 4-4"></path></svg>
-                      <span class="font-bold uppercase tracking-[0.12em]">Auditor</span>
-                      <span class="max-w-full truncate rounded bg-slate-200/60 px-1.5 py-0.5 font-mono text-[10px] text-slate-600 dark:bg-white/[0.06] dark:text-slate-300" title="{{ event.auditor_verdict }}">{{ event.auditor_verdict_short }}</span>
-                    </div>
                   </li>
                   {% endfor %}
                 </ol>
@@ -434,13 +409,8 @@
           <svg viewBox="0 0 24 24" class="h-6 w-6" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z"></path><path d="M9 13h6"></path></svg>
         </div>
         {% if counts.ALL == 0 %}
-          <h3 class="mt-4 text-base font-extrabold tracking-tight text-slate-900 dark:text-white">No verified IPO calls yet</h3>
-          <p class="mx-auto mt-1.5 max-w-md text-sm leading-relaxed text-slate-500 dark:text-slate-400">Run your first sync using the <span class="font-semibold text-slate-700 dark:text-slate-200">Sync Now</span> button above, or import your Telegram Desktop JSON export from your laptop.</p>
-          <div class="mx-auto mt-4 max-w-lg overflow-x-auto rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-left font-mono text-[11px] leading-5 text-slate-600 dark:border-white/10 dark:bg-slate-950/50 dark:text-slate-300">
-            <span class="text-slate-400 dark:text-slate-500"># resumable historical import</span><br>
-            python scripts/import_telegram_export.py result.json --limit 200 --delay 5
-          </div>
-          <p class="mt-3 text-xs text-slate-400 dark:text-slate-500">Make sure <code class="font-mono">TELEGRAM_CHANNEL</code> and the LLM key are configured, then press Sync Now.</p>
+          <h3 class="mt-4 text-base font-extrabold tracking-tight text-slate-900 dark:text-white">No IPO calls yet</h3>
+          <p class="mx-auto mt-1.5 max-w-md text-sm leading-relaxed text-slate-500 dark:text-slate-400">Click <span class="font-semibold text-slate-700 dark:text-slate-200">Sync Now</span> above to fetch the latest IPO updates.</p>
         {% else %}
           <h3 class="mt-4 text-base font-extrabold tracking-tight text-slate-900 dark:text-white">No IPOs match this view</h3>
           <p class="mx-auto mt-1.5 max-w-md text-sm leading-relaxed text-slate-500 dark:text-slate-400">There are {{ counts.ALL }} tracked IPO decision{{ '' if counts.ALL == 1 else 's' }}, but none match the current tab and search. Try another status tab or clear the search.</p>

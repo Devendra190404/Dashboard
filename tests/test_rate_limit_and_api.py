@@ -431,22 +431,22 @@ def test_dashboard_html_renders_banner_kpis_tabs_cards_and_history(api_env) -> N
     assert "/api/sync/status" in html
     assert "X-Sync-Trigger" in html
 
-    # Banner: last successful sync IST + next 3:00 PM IST run + scanned count.
+    # Banner: last successful sync IST + next 3:00 PM IST run + reviewed count.
     assert "Daily sync · 3:00 PM IST" in html
     assert "Last successful sync" in html
     assert format_ist(seeded["finished"]) in html
     assert "Next scheduled daily run" in html
     assert format_ist(next_run) in html
     assert "3:00 PM IST" in format_ist(next_run)
-    assert "messages scanned" in html
+    assert "updates reviewed" in html
 
     # KPI cards.
     for label in (
         "Active APPLY Calls",
         "WATCH List",
         "AVOID Calls",
-        "Hallucinations Blocked",
-        "Messages Scanned",
+        "Noise Filtered",
+        "Updates Reviewed",
     ):
         assert label in html
     # Overdue-ish formatting of KPI values.
@@ -476,12 +476,12 @@ def test_dashboard_html_renders_banner_kpis_tabs_cards_and_history(api_env) -> N
     assert "Retail - 1 Lot" in html and "sHNI" in html
     assert ">APPLY" in html and ">WATCH" in html and ">AVOID" in html
 
-    # Verified verbatim quote, rationale, IST timestamp, confidence.
+    # Verified note, rationale, IST timestamp, confidence.
     assert "Applying ABC Technologies IPO retail 1 lot." in html
     assert "Author commits to applying for retail quota." in html
-    assert "Verbatim Telegram evidence" in html
+    assert "Verified note" in html
     assert format_ist(now - timedelta(hours=2)) in html
-    assert "Agent 2 confidence 90%" in html
+    assert "Confidence 90%" in html
 
     # Expandable chronological history (older WATCH appears before newer APPLY).
     assert "Chronological decision trail" in html
@@ -489,93 +489,49 @@ def test_dashboard_html_renders_banner_kpis_tabs_cards_and_history(api_env) -> N
     assert "Will watch ABC Tech, deciding after Day 3." in html
     assert "History rationale for WATCH." in html
     assert "History rationale for APPLY." in html
-    assert "PASSIVE_AUDIT_CONFIRMED" in html
     assert html.index("Will watch ABC Tech, deciding after Day 3.") < html.index(
         "History rationale for APPLY."
     )
 
+    # Ensure source and internal pipeline details are completely hidden.
+    lower_html = html.lower()
+    for leaked in (
+        "telegram",
+        "pipeline logs",
+        'href="/logs"',
+        'href="/docs"',
+        "agent 1",
+        "agent 2",
+        "agent 3",
+        "agent 4",
+        "4-agent",
+        "passive_audit_confirmed",
+        "import_telegram_export",
+        "ai classifier",
+        "msg #",
+        "$0/month",
+    ):
+        assert leaked not in lower_html, f"Unexpected public leak: {leaked}"
 
-def test_dashboard_empty_state_mentions_import_command(api_env) -> None:
+
+def test_dashboard_empty_state_hides_source_details(api_env) -> None:
     client, _cfg, _engine = api_env
     response = client.get("/")
     assert response.status_code == 200
     html = response.text
-    assert "No verified IPO calls yet" in html
-    assert "import_telegram_export.py result.json --limit 200 --delay 5" in html
+    assert "No IPO calls yet" in html
+    assert "Sync Now" in html
     assert "Never" in html  # last successful sync fallback
+    assert "telegram" not in html.lower()
+    assert "import_telegram_export" not in html.lower()
 
 
-def test_logs_page_renders_runs_and_expandable_error_details(api_env) -> None:
+def test_logs_and_docs_pages_are_removed(api_env) -> None:
     client, _cfg, _engine = api_env
-    now = utcnow()
-    failed_started = now - timedelta(hours=3)
-    failed_finished = now - timedelta(hours=2, minutes=59)
-    success_started = now - timedelta(hours=1)
-    success_finished = now - timedelta(minutes=58)
-    traceback_text = (
-        "LLMError: simulated provider outage\n"
-        "Traceback (most recent call last):\n"
-        '  File "app/agents/classifier_agent.py", line 42, in classify_signals\n'
-        "    raise LLMError('quota')"
-    )
-    with database.SessionLocal() as session:
-        session.add_all(
-            [
-                PipelineRun(
-                    started_at_utc=failed_started,
-                    finished_at_utc=failed_finished,
-                    trigger_source="github_cron",
-                    status="FAILED",
-                    messages_fetched=8,
-                    messages_prefiltered=6,
-                    signals_extracted=3,
-                    signals_rejected=2,
-                    ipos_updated=0,
-                    error_message=traceback_text,
-                ),
-                PipelineRun(
-                    started_at_utc=success_started,
-                    finished_at_utc=success_finished,
-                    trigger_source="manual",
-                    status="SUCCESS",
-                    messages_fetched=4,
-                    messages_prefiltered=2,
-                    signals_extracted=2,
-                    signals_rejected=0,
-                    ipos_updated=1,
-                    error_message=None,
-                ),
-            ]
-        )
-        session.commit()
-
-    response = client.get("/logs")
-    assert response.status_code == 200
-    html = response.text
-    assert "Pipeline &amp; Audit Logs" in html
-    assert "Recent pipeline runs" in html
-    assert "GitHub cron" in html and "Manual" in html
-    assert "FAILED" in html and "SUCCESS" in html
-    assert "LLMError: simulated provider outage" in html
-    assert "Traceback (most recent call last):" in html
-    assert "classifier_agent.py" in html
-    assert "No errors" in html
-    assert "Expand audit" not in html  # logs page shows error metrics inline
-    # IST timestamps are rendered for both runs.
-    assert format_ist(failed_started) in html
-    assert format_ist(success_finished) in html
-    # Both rows are present; newest run (manual success) appears first.
-    assert html.index("Manual") < html.index("GitHub cron")
-    assert "Stale RUNNING lock auto-releases after 15 minutes" in html
-
-
-def test_logs_page_empty_state(api_env) -> None:
-    client, _cfg, _engine = api_env
-    response = client.get("/logs")
-    assert response.status_code == 200
-    html = response.text
-    assert "No pipeline runs recorded yet" in html
-    assert "python scripts/run_sync.py" in html
+    assert client.get("/logs").status_code == 404
+    assert client.get("/docs").status_code == 404
+    assert client.get("/redoc").status_code == 404
+    assert client.get("/openapi.json").status_code == 404
 
 
 # ---------------------------------------------------------------------------
@@ -606,13 +562,13 @@ def test_api_ipos_filters_and_sorts_by_last_updated_desc(api_env) -> None:
     assert first["confidence"] == pytest.approx(0.9)
     assert first["first_seen_at_utc"].endswith("Z")
     assert first["last_updated_at_utc"].endswith("Z")
+    assert "latest_message_id" not in first
     # History is chronological ascending (older WATCH first, newer APPLY last).
     history = first["history"]
     assert [row["decision"] for row in history] == ["WATCH", "APPLY"]
-    assert [row["telegram_message_id"] for row in history] == [101, 102]
+    assert "telegram_message_id" not in history[0]
+    assert "auditor_verdict" not in history[0]
     assert history[0]["posted_at_utc"].endswith("Z")
-    assert history[0]["auditor_verdict"] == "QUOTE_VERIFIED"
-    assert history[1]["auditor_verdict"].startswith("PASSIVE_AUDIT_CONFIRMED:")
     assert history[0]["ipo_decision_id"] == first["id"]
 
     watch_response = client.get("/api/ipos", params={"status": "watch"})
@@ -681,7 +637,11 @@ def test_api_runs_returns_recent_runs_newest_first(api_env) -> None:
         )
         session.commit()
 
-    response = client.get("/api/runs")
+    # Unauthenticated access is blocked so run internals aren't leaked publicly.
+    assert client.get("/api/runs").status_code == 401
+
+    auth = {"Authorization": "Bearer test-cron-secret"}
+    response = client.get("/api/runs", headers=auth)
     assert response.status_code == 200
     body = response.json()
     assert body["count"] == 2
@@ -698,11 +658,11 @@ def test_api_runs_returns_recent_runs_newest_first(api_env) -> None:
     assert older["signals_rejected"] == 1
     assert older["ipos_updated"] == 2
 
-    limited = client.get("/api/runs", params={"limit": 1})
+    limited = client.get("/api/runs", params={"limit": 1}, headers=auth)
     assert limited.status_code == 200
     assert [item["trigger_source"] for item in limited.json()["items"]] == ["manual"]
-    assert client.get("/api/runs", params={"limit": 0}).status_code == 422
-    assert client.get("/api/runs", params={"limit": 500}).status_code == 422
+    assert client.get("/api/runs", params={"limit": 0}, headers=auth).status_code == 422
+    assert client.get("/api/runs", params={"limit": 500}, headers=auth).status_code == 422
 
 
 # ---------------------------------------------------------------------------
@@ -995,7 +955,7 @@ def test_dashboard_sync_cooldown_applies_only_after_success_or_partial(
     assert idle.json()["is_running"] is False
     assert idle.json()["cooldown_seconds"] == 0
 
-    # Recent FAILED run -> immediate retry allowed (no cooldown).
+    # Recent FAILED run -> immediate retry allowed (no cooldown), error sanitized.
     with database.SessionLocal() as session:
         session.add(
             PipelineRun(
@@ -1003,10 +963,15 @@ def test_dashboard_sync_cooldown_applies_only_after_success_or_partial(
                 finished_at_utc=now - timedelta(seconds=10),
                 trigger_source="manual",
                 status="FAILED",
-                error_message="RuntimeError: transient",
+                error_message="TelegramAuthenticationError: TELEGRAM_STRING_SESSION expired",
             )
         )
         session.commit()
+
+    failed_status = client.get("/api/sync/status").json()
+    assert failed_status["status"] == "FAILED"
+    assert "telegram" not in (failed_status["run"]["error_message"] or "").lower()
+    assert "trigger_source" not in failed_status["run"]
 
     retry = client.post("/api/sync", headers={"X-Sync-Trigger": "dashboard"})
     assert retry.status_code == 202

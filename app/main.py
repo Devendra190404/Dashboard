@@ -40,12 +40,12 @@ async def lifespan(_app: FastAPI):
 
 app = FastAPI(
     title="IPO Signal Desk",
-    description=(
-        "Multi-agent Telegram IPO signal extraction with verbatim quote "
-        "verification, anti-hallucination auditing, and entity reconciliation."
-    ),
+    description="Verified IPO calls and research updates, refreshed daily.",
     version="1.0.0",
     lifespan=lifespan,
+    docs_url=None,
+    redoc_url=None,
+    openapi_url=None,
 )
 
 templates = Jinja2Templates(directory=str(TEMPLATES_DIR))
@@ -146,7 +146,6 @@ def _decision_api(decision: IPODecision) -> dict[str, Any]:
         "application_category": decision.application_category,
         "latest_rationale": decision.latest_rationale,
         "latest_evidence_quote": decision.latest_evidence_quote,
-        "latest_message_id": decision.latest_message_id,
         "confidence": float(decision.confidence or 0.0),
         "first_seen_at_utc": _iso_utc(decision.first_seen_at_utc),
         "last_updated_at_utc": _iso_utc(decision.last_updated_at_utc),
@@ -154,12 +153,10 @@ def _decision_api(decision: IPODecision) -> dict[str, Any]:
             {
                 "id": row.id,
                 "ipo_decision_id": row.ipo_decision_id,
-                "telegram_message_id": row.telegram_message_id,
                 "decision": row.decision,
                 "evidence_quote": row.evidence_quote,
                 "rationale": row.rationale,
                 "posted_at_utc": _iso_utc(row.posted_at_utc),
-                "auditor_verdict": row.auditor_verdict,
             }
             for row in history
         ],
@@ -208,6 +205,31 @@ def _run_api(run: PipelineRun) -> dict[str, Any]:
         "signals_rejected": run.signals_rejected,
         "ipos_updated": run.ipos_updated,
         "error_message": run.error_message,
+    }
+
+
+def _public_run_status(run: PipelineRun) -> dict[str, Any]:
+    """Sanitized status payload for dashboard polling (no source or tracebacks)."""
+
+    duration = _duration_seconds(run.started_at_utc, run.finished_at_utc)
+    if duration is None and run.status == "RUNNING":
+        duration = max(0.0, (utcnow() - ensure_utc(run.started_at_utc)).total_seconds())
+    return {
+        "id": run.id,
+        "status": run.status,
+        "started_at_utc": _iso_utc(run.started_at_utc),
+        "finished_at_utc": _iso_utc(run.finished_at_utc),
+        "duration_seconds": round(duration, 3) if duration is not None else None,
+        "messages_fetched": run.messages_fetched,
+        "messages_prefiltered": run.messages_prefiltered,
+        "signals_extracted": run.signals_extracted,
+        "signals_rejected": run.signals_rejected,
+        "ipos_updated": run.ipos_updated,
+        "error_message": (
+            "Sync could not complete. Please try again shortly."
+            if run.status == "FAILED"
+            else None
+        ),
     }
 
 
@@ -319,31 +341,6 @@ def dashboard_page(request: Request, db: Session = Depends(database.get_db)):
     return templates.TemplateResponse(request=request, name="dashboard.html", context=context)
 
 
-@app.get("/logs", response_class=HTMLResponse, tags=["pages"])
-def logs_page(request: Request, db: Session = Depends(database.get_db)):
-    settings = get_settings()
-    runs = _load_runs(db, limit=100)
-    run_views = [_run_view(run) for run in runs]
-    summary = compute_dashboard_summary(db, settings=settings)
-    active_run = _active_running_run(
-        db, stale_minutes=settings.pipeline_lock_stale_minutes
-    )
-    status_counts = {
-        key: sum(1 for run in run_views if run["status"] == key)
-        for key in ("SUCCESS", "PARTIAL", "FAILED", "RUNNING")
-    }
-    context = {
-        "request": request,
-        "active_page": "logs",
-        "app_name": settings.app_name,
-        "runs": run_views,
-        "status_counts": status_counts,
-        "summary": summary,
-        "active_run_id": int(active_run.id) if active_run is not None else None,
-    }
-    return templates.TemplateResponse(request=request, name="logs.html", context=context)
-
-
 # ---------------------------------------------------------------------------
 # Health + JSON API
 # ---------------------------------------------------------------------------
@@ -383,9 +380,11 @@ def api_ipos(
 
 @app.get("/api/runs", tags=["api"])
 def api_runs(
+    request: Request,
     limit: int = Query(default=20, ge=1, le=100),
     db: Session = Depends(database.get_db),
 ) -> dict[str, Any]:
+    _verify_cron_authorization(request)
     runs = _load_runs(db, limit=limit)
     items = [_run_api(run) for run in runs]
     return {"count": len(items), "items": items}
@@ -505,7 +504,7 @@ def api_sync_status(
         "run_id": int(target_run.id) if target_run is not None else None,
         "active_run_id": int(active.id) if active is not None else None,
         "cooldown_seconds": cooldown_remaining,
-        "run": _run_api(target_run) if target_run is not None else None,
+        "run": _public_run_status(target_run) if target_run is not None else None,
     }
 
 
