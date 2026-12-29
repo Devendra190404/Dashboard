@@ -9,7 +9,7 @@ services:
     plan: free
     region: singapore
     branch: main
-    autoDeploy: true
+    autoDeployTrigger: commit
     healthCheckPath: /health
     buildCommand: pip install --upgrade pip && pip install -r requirements.txt
     startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT --workers 1
@@ -37,7 +37,7 @@ services:
         value: gemini-3.5-flash-lite
       - key: LLM_REQUEST_DELAY_SECONDS
         value: "4.0"
-      # Shared secret required by POST /api/cron/daily-sync and the Sync Now modal.
+      # Shared secret required by POST /api/cron/daily-sync (and GET /api/runs).
       - key: CRON_SECRET
         sync: false
       # Optional tuning knobs (defaults shown).
