@@ -45,33 +45,153 @@
   <style>
     [x-cloak] { display: none !important; }
     summary::-webkit-details-marker { display: none; }
+
+    html {
+      font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+      scroll-behavior: smooth;
+    }
+
+    /* Ambient atmospheric backdrop so floating glass surfaces genuinely refract depth. */
+    .glass-canvas {
+      background-color: #edf1f7;
+      background-image:
+        radial-gradient(900px 560px at 12% -6%, rgba(16, 185, 129, 0.13), transparent 62%),
+        radial-gradient(860px 520px at 88% 2%, rgba(99, 102, 241, 0.12), transparent 60%),
+        radial-gradient(980px 620px at 50% 108%, rgba(14, 165, 233, 0.11), transparent 65%);
+      background-attachment: fixed;
+    }
+
+    html.dark .glass-canvas {
+      background-color: #090d16;
+      background-image:
+        radial-gradient(920px 560px at 10% -8%, rgba(16, 185, 129, 0.13), transparent 60%),
+        radial-gradient(860px 540px at 90% 4%, rgba(99, 102, 241, 0.14), transparent 60%),
+        radial-gradient(1000px 640px at 50% 108%, rgba(14, 165, 233, 0.09), transparent 66%);
+      background-attachment: fixed;
+    }
+
+    /* Frosted glass surface primitives for crisp, uniform specular depth. */
+    .glass-panel {
+      background: rgba(255, 255, 255, 0.68);
+      backdrop-filter: blur(22px) saturate(165%);
+      -webkit-backdrop-filter: blur(22px) saturate(165%);
+      border: 1px solid rgba(255, 255, 255, 0.85);
+      box-shadow:
+        0 10px 30px -12px rgba(15, 23, 42, 0.09),
+        0 2px 6px -2px rgba(15, 23, 42, 0.04),
+        inset 0 1px 0 rgba(255, 255, 255, 0.92);
+    }
+
+    html.dark .glass-panel {
+      background: rgba(255, 255, 255, 0.042);
+      backdrop-filter: blur(24px) saturate(155%);
+      -webkit-backdrop-filter: blur(24px) saturate(155%);
+      border: 1px solid rgba(255, 255, 255, 0.085);
+      box-shadow:
+        0 14px 36px -14px rgba(0, 0, 0, 0.55),
+        0 2px 8px -2px rgba(0, 0, 0, 0.28),
+        inset 0 1px 0 rgba(255, 255, 255, 0.09);
+    }
+
+    .glass-panel-interactive {
+      transition:
+        transform 200ms cubic-bezier(0.22, 1, 0.36, 1),
+        border-color 200ms ease,
+        background-color 200ms ease,
+        box-shadow 200ms ease;
+    }
+
+    .glass-panel-interactive:hover {
+      transform: translateY(-2px);
+      background: rgba(255, 255, 255, 0.82);
+      border-color: rgba(255, 255, 255, 0.98);
+      box-shadow:
+        0 18px 40px -14px rgba(15, 23, 42, 0.13),
+        0 4px 10px -3px rgba(15, 23, 42, 0.05),
+        inset 0 1px 0 rgba(255, 255, 255, 1);
+    }
+
+    html.dark .glass-panel-interactive:hover {
+      background: rgba(255, 255, 255, 0.064);
+      border-color: rgba(255, 255, 255, 0.15);
+      box-shadow:
+        0 20px 44px -14px rgba(0, 0, 0, 0.65),
+        0 4px 12px -2px rgba(0, 0, 0, 0.35),
+        inset 0 1px 0 rgba(255, 255, 255, 0.13);
+    }
+
+    .glass-control {
+      background: rgba(255, 255, 255, 0.72);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(15, 23, 42, 0.09);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85);
+    }
+
+    html.dark .glass-control {
+      background: rgba(255, 255, 255, 0.055);
+      border: 1px solid rgba(255, 255, 255, 0.10);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07);
+    }
+
+    .glass-control:hover {
+      background: rgba(255, 255, 255, 0.92);
+      border-color: rgba(15, 23, 42, 0.15);
+    }
+
+    html.dark .glass-control:hover {
+      background: rgba(255, 255, 255, 0.095);
+      border-color: rgba(255, 255, 255, 0.18);
+    }
+
+    .glass-chip {
+      background: rgba(15, 23, 42, 0.045);
+      border: 1px solid rgba(15, 23, 42, 0.07);
+    }
+
+    html.dark .glass-chip {
+      background: rgba(255, 255, 255, 0.055);
+      border: 1px solid rgba(255, 255, 255, 0.085);
+    }
+
     @media (prefers-reduced-motion: reduce) {
-      *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+      html { scroll-behavior: auto; }
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
+      }
+      .glass-panel-interactive:hover { transform: none; }
     }
   </style>
   {% block head %}{% endblock %}
 </head>
 <body
-  class="min-h-screen bg-[#f6f7f9] font-sans text-slate-900 antialiased dark:bg-[#0e1116] dark:text-slate-100"
+  class="glass-canvas min-h-screen font-sans text-slate-900 antialiased dark:text-slate-100"
   x-data="appShell()"
   data-active-run-id="{{ active_run_id or '' }}"
   x-init="initSyncState()"
 >
-  <a href="#main-content" class="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-md focus:bg-slate-900 focus:px-3 py-2 text-xs font-medium text-white dark:bg-white dark:text-slate-900">Skip to content</a>
+  <a href="#main-content" class="sr-only focus:not-sr-only focus:fixed focus:left-5 focus:top-5 focus:z-50 focus:rounded-xl focus:bg-slate-900 focus:px-3.5 focus:py-2 focus:text-xs focus:font-medium focus:text-white dark:focus:bg-white dark:focus:text-slate-900">Skip to content</a>
 
-  <header class="sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur dark:border-[#222832] dark:bg-[#0e1116]/95">
-    <div class="mx-auto flex h-14 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
-      <a href="/" class="flex items-center gap-2 text-slate-900 dark:text-white">
-        <span class="h-2.5 w-2.5 rounded-sm bg-emerald-600 dark:bg-emerald-500" aria-hidden="true"></span>
-        <span class="text-sm font-semibold tracking-tight">{{ app_name }}</span>
+  <!-- Floating glass top bar -->
+  <div class="sticky top-0 z-30 px-4 pt-4 sm:px-6 sm:pt-5">
+    <header class="glass-panel mx-auto flex h-14 max-w-6xl items-center justify-between gap-4 rounded-2xl px-4 sm:px-5">
+      <a href="/" class="flex items-center gap-2.5 text-slate-900 transition hover:opacity-85 dark:text-white">
+        <span class="flex h-7 w-7 items-center justify-center rounded-lg bg-emerald-500/15 text-emerald-600 ring-1 ring-inset ring-emerald-500/25 dark:bg-emerald-400/15 dark:text-emerald-400 dark:ring-emerald-400/25" aria-hidden="true">
+          <svg viewBox="0 0 24 24" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M4 16.5 9.5 11l3.5 3.5L20 7.5"></path>
+            <path d="M15.5 7.5H20V12"></path>
+          </svg>
+        </span>
+        <span class="text-[14.5px] font-semibold tracking-[-0.015em]">{{ app_name }}</span>
       </a>
 
       <div class="flex items-center gap-2.5">
         {% block header_meta %}{% endblock %}
 
         <button type="button" id="sync-now-button" @click="triggerSync()" :disabled="syncLoading"
-                class="inline-flex h-8 items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 text-xs font-medium text-slate-800 transition hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 disabled:cursor-wait disabled:opacity-60 dark:border-[#2f3744] dark:bg-[#171c24] dark:text-slate-100 dark:hover:bg-[#1f2631]">
-          <svg x-show="syncLoading" x-cloak viewBox="0 0 24 24" class="h-3.5 w-3.5 animate-spin" fill="none" aria-hidden="true">
+                class="glass-control inline-flex h-9 items-center gap-2 rounded-xl px-3.5 text-xs font-medium text-slate-800 transition focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/60 disabled:cursor-wait disabled:opacity-60 dark:text-slate-100">
+          <svg x-show="syncLoading" x-cloak viewBox="0 0 24 24" class="h-3.5 w-3.5 animate-spin text-emerald-600 dark:text-emerald-400" fill="none" aria-hidden="true">
             <circle cx="12" cy="12" r="9" stroke="currentColor" stroke-opacity="0.25" stroke-width="2.5"></circle>
             <path d="M21 12a9 9 0 0 0-9-9" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"></path>
           </svg>
@@ -85,7 +205,7 @@
         </button>
 
         <button id="themeToggle" type="button"
-                class="flex h-8 w-8 items-center justify-center rounded-md border border-slate-200 bg-white text-slate-500 transition hover:bg-slate-50 hover:text-slate-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 dark:border-[#2a313d] dark:bg-[#171c24] dark:text-slate-400 dark:hover:bg-[#1f2631] dark:hover:text-slate-100"
+                class="glass-control flex h-9 w-9 items-center justify-center rounded-xl text-slate-600 transition focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/60 dark:text-slate-300"
                 aria-label="Toggle theme" title="Toggle light / dark theme">
           <svg viewBox="0 0 24 24" class="hidden h-4 w-4 dark:block" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <circle cx="12" cy="12" r="4"></circle>
@@ -96,33 +216,33 @@
           </svg>
         </button>
       </div>
-    </div>
-  </header>
+    </header>
+  </div>
 
-  <main id="main-content" class="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6">
+  <main id="main-content" class="mx-auto w-full max-w-6xl px-4 pb-6 pt-5 sm:px-6 sm:pt-6">
     <!-- Live sync status bar -->
-    <div x-show="syncVisible" x-cloak x-transition.opacity.duration.150ms
-         class="mb-4 rounded-lg border px-3.5 py-2.5 text-xs"
+    <div x-show="syncVisible" x-cloak x-transition.opacity.duration.200ms
+         class="glass-panel mb-6 rounded-2xl px-5 py-3.5 text-xs"
          :class="{
-           'border-emerald-200 bg-emerald-50 text-emerald-900 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-200': syncTone === 'success',
-           'border-slate-200 bg-white text-slate-700 dark:border-[#2a313d] dark:bg-[#151a22] dark:text-slate-200': syncTone === 'running',
-           'border-amber-200 bg-amber-50 text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200': syncTone === 'warning',
-           'border-rose-200 bg-rose-50 text-rose-900 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-200': syncTone === 'error'
+           '!border-emerald-400/40 !bg-emerald-500/10 text-emerald-900 dark:text-emerald-100': syncTone === 'success',
+           'text-slate-800 dark:text-slate-100': syncTone === 'running',
+           '!border-amber-400/40 !bg-amber-500/10 text-amber-900 dark:text-amber-100': syncTone === 'warning',
+           '!border-rose-400/40 !bg-rose-500/10 text-rose-900 dark:text-rose-100': syncTone === 'error'
          }"
          role="status" aria-live="polite">
-      <div class="flex items-center justify-between gap-3">
-        <div class="flex items-center gap-2">
-          <svg x-show="syncLoading" x-cloak viewBox="0 0 24 24" class="h-3.5 w-3.5 shrink-0 animate-spin text-slate-500 dark:text-slate-400" fill="none" aria-hidden="true">
+      <div class="flex items-center justify-between gap-4">
+        <div class="flex items-center gap-2.5">
+          <svg x-show="syncLoading" x-cloak viewBox="0 0 24 24" class="h-4 w-4 shrink-0 animate-spin text-emerald-600 dark:text-emerald-400" fill="none" aria-hidden="true">
             <circle cx="12" cy="12" r="9" stroke="currentColor" stroke-opacity="0.25" stroke-width="2.5"></circle>
             <path d="M21 12a9 9 0 0 0-9-9" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"></path>
           </svg>
-          <p>
-            <span class="font-medium" x-text="syncTitle"></span>
-            <span x-show="syncMessage" class="ml-1.5 text-slate-500 dark:text-slate-400" x-text="syncMessage"></span>
+          <p class="leading-relaxed">
+            <span class="font-semibold" x-text="syncTitle"></span>
+            <span x-show="syncMessage" class="ml-1.5 opacity-80" x-text="syncMessage"></span>
           </p>
         </div>
         <button x-show="!syncLoading" type="button" @click="dismissSyncBanner()"
-                class="rounded p-1 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
+                class="rounded-lg p-1 opacity-60 transition hover:bg-black/5 hover:opacity-100 dark:hover:bg-white/10"
                 aria-label="Dismiss">
           <svg viewBox="0 0 24 24" class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg>
         </button>
@@ -133,11 +253,9 @@
   </main>
 
   <footer class="mx-auto w-full max-w-6xl px-4 pb-8 pt-2 sm:px-6">
-    <div class="border-t border-slate-200 pt-4 text-xs text-slate-500 dark:border-[#222832] dark:text-slate-500">
-      <div class="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
-        <span>Updated daily at 3:00 PM IST. Times shown in IST.</span>
-        <span>For informational tracking only.</span>
-      </div>
+    <div class="flex flex-col gap-1.5 border-t border-slate-900/[0.07] pt-5 text-xs text-slate-500 dark:border-white/[0.07] dark:text-slate-400 sm:flex-row sm:items-center sm:justify-between">
+      <span>Updated daily at 3:00 PM IST. Times shown in IST.</span>
+      <span>For informational tracking only.</span>
     </div>
   </footer>
 
@@ -165,7 +283,6 @@
           const haystack = (el.dataset.search || "").toLowerCase();
           const query = this.search.trim().toLowerCase();
           const inTab = this.tab === "ALL" || status === this.tab;
-          // Searching always checks all calls so nothing feels missing.
           const inWindow = this.showOlder || query.length > 0 || isRecent;
           return inTab && inWindow && (!query || haystack.includes(query));
         },
