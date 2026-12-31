@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark light">
-  <meta name="description" content="Track active Apply, Watch, and Avoid IPO calls updated daily.">
+  <meta name="description" content="Flagship IPO Signal Desk tracking active Apply, Watch, and Avoid calls updated daily.">
   <title>{% block title %}{{ app_name }}{% endblock %}</title>
 
   <script>
@@ -24,7 +24,7 @@
 
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 
   <script src="https://cdn.tailwindcss.com"></script>
   <script>
@@ -33,7 +33,8 @@
       theme: {
         extend: {
           fontFamily: {
-            sans: ["Inter", "ui-sans-serif", "system-ui", "-apple-system", "Segoe UI", "sans-serif"]
+            sans: ['"Plus Jakarta Sans"', "Inter", "ui-sans-serif", "system-ui", "-apple-system", "sans-serif"],
+            mono: ['"JetBrains Mono"', "ui-monospace", "SFMono-Regular", "Menlo", "Consolas", "monospace"]
           }
         }
       }
@@ -43,159 +44,486 @@
   <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.8/dist/cdn.min.js"></script>
 
   <style>
+    /* =======================================================================
+       Obsidian Fintech Terminal — Design Tokens & Elevation System
+       ======================================================================= */
+    :root {
+      --bg-canvas: #F8FAFC;
+      --bg-surface: rgba(255, 255, 255, 0.92);
+      --bg-surface-hover: #FFFFFF;
+      --bg-surface-header: rgba(248, 250, 252, 0.78);
+      --bg-recessed: rgba(15, 23, 42, 0.028);
+      --bg-control: rgba(255, 255, 255, 0.88);
+      --bg-control-hover: #FFFFFF;
+      --bg-track: rgba(15, 23, 42, 0.055);
+      --bg-chip: rgba(15, 23, 42, 0.045);
+
+      --border-subtle: rgba(15, 23, 42, 0.08);
+      --border-strong: rgba(15, 23, 42, 0.14);
+      --border-hairline: rgba(15, 23, 42, 0.06);
+      --specular-top: rgba(255, 255, 255, 0.95);
+
+      --shadow-card: 0 1px 2px rgba(15, 23, 42, 0.04), 0 8px 24px -12px rgba(15, 23, 42, 0.08);
+      --shadow-card-hover: 0 2px 6px rgba(15, 23, 42, 0.05), 0 18px 38px -14px rgba(15, 23, 42, 0.13);
+      --shadow-header: 0 8px 30px -16px rgba(15, 23, 42, 0.14);
+
+      --dot-color: rgba(15, 23, 42, 0.055);
+      --text-primary: #0F172A;
+      --text-secondary: #475569;
+      --text-muted: #64748B;
+
+      --apply: #059669;
+      --apply-soft: rgba(16, 185, 129, 0.10);
+      --apply-ring: rgba(16, 185, 129, 0.42);
+      --apply-glow: rgba(16, 185, 129, 0.14);
+
+      --watch: #D97706;
+      --watch-soft: rgba(245, 158, 11, 0.11);
+      --watch-ring: rgba(245, 158, 11, 0.45);
+      --watch-glow: rgba(245, 158, 11, 0.14);
+
+      --avoid: #E11D48;
+      --avoid-soft: rgba(244, 63, 94, 0.09);
+      --avoid-ring: rgba(244, 63, 94, 0.42);
+      --avoid-glow: rgba(244, 63, 94, 0.13);
+
+      --skeleton-a: rgba(15, 23, 42, 0.05);
+      --skeleton-b: rgba(15, 23, 42, 0.10);
+    }
+
+    html.dark {
+      --bg-canvas: #07090D;
+      --bg-surface: rgba(14, 18, 26, 0.88);
+      --bg-surface-hover: rgba(20, 25, 37, 0.94);
+      --bg-surface-header: rgba(9, 12, 18, 0.72);
+      --bg-recessed: rgba(255, 255, 255, 0.025);
+      --bg-control: rgba(255, 255, 255, 0.045);
+      --bg-control-hover: rgba(255, 255, 255, 0.085);
+      --bg-track: rgba(255, 255, 255, 0.04);
+      --bg-chip: rgba(255, 255, 255, 0.05);
+
+      --border-subtle: rgba(255, 255, 255, 0.07);
+      --border-strong: rgba(255, 255, 255, 0.14);
+      --border-hairline: rgba(255, 255, 255, 0.06);
+      --specular-top: rgba(255, 255, 255, 0.08);
+
+      --shadow-card: 0 12px 32px -18px rgba(0, 0, 0, 0.8), 0 1px 0 rgba(255, 255, 255, 0.02);
+      --shadow-card-hover: 0 22px 46px -18px rgba(0, 0, 0, 0.9);
+      --shadow-header: 0 12px 36px -18px rgba(0, 0, 0, 0.85);
+
+      --dot-color: rgba(255, 255, 255, 0.042);
+      --text-primary: #F1F5F9;
+      --text-secondary: #94A3B8;
+      --text-muted: #64748B;
+
+      --apply: #34D399;
+      --apply-soft: rgba(16, 185, 129, 0.12);
+      --apply-ring: rgba(16, 185, 129, 0.48);
+      --apply-glow: rgba(16, 185, 129, 0.18);
+
+      --watch: #FBBF24;
+      --watch-soft: rgba(245, 158, 11, 0.12);
+      --watch-ring: rgba(245, 158, 11, 0.48);
+      --watch-glow: rgba(245, 158, 11, 0.16);
+
+      --avoid: #FB7185;
+      --avoid-soft: rgba(244, 63, 94, 0.12);
+      --avoid-ring: rgba(244, 63, 94, 0.48);
+      --avoid-glow: rgba(244, 63, 94, 0.17);
+
+      --skeleton-a: rgba(255, 255, 255, 0.035);
+      --skeleton-b: rgba(255, 255, 255, 0.085);
+    }
+
     [x-cloak] { display: none !important; }
     summary::-webkit-details-marker { display: none; }
 
     html {
-      font-feature-settings: "cv02", "cv03", "cv04", "cv11";
       scroll-behavior: smooth;
+      text-rendering: optimizeLegibility;
+      -webkit-font-smoothing: antialiased;
     }
 
-    /* Ambient atmospheric backdrop so floating glass surfaces genuinely refract depth. */
-    .glass-canvas {
-      background-color: #edf1f7;
+    body {
+      background-color: var(--bg-canvas);
+      color: var(--text-primary);
+      position: relative;
+      overflow-x: clip;
+    }
+
+    /* Architectural ambient glow + ultra-faint 1px dot grid */
+    .terminal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: -1;
+      pointer-events: none;
       background-image:
-        radial-gradient(900px 560px at 12% -6%, rgba(16, 185, 129, 0.13), transparent 62%),
-        radial-gradient(860px 520px at 88% 2%, rgba(99, 102, 241, 0.12), transparent 60%),
-        radial-gradient(980px 620px at 50% 108%, rgba(14, 165, 233, 0.11), transparent 65%);
-      background-attachment: fixed;
+        radial-gradient(ellipse 68% 44% at 18% -6%, rgba(16, 185, 129, 0.07), transparent 62%),
+        radial-gradient(ellipse 58% 40% at 84% -4%, rgba(6, 182, 212, 0.06), transparent 60%),
+        radial-gradient(circle, var(--dot-color) 1px, transparent 1px);
+      background-size: 100% 100%, 100% 100%, 24px 24px;
     }
 
-    html.dark .glass-canvas {
-      background-color: #090d16;
+    html:not(.dark) .terminal-backdrop {
       background-image:
-        radial-gradient(920px 560px at 10% -8%, rgba(16, 185, 129, 0.13), transparent 60%),
-        radial-gradient(860px 540px at 90% 4%, rgba(99, 102, 241, 0.14), transparent 60%),
-        radial-gradient(1000px 640px at 50% 108%, rgba(14, 165, 233, 0.09), transparent 66%);
-      background-attachment: fixed;
+        radial-gradient(ellipse 68% 44% at 18% -6%, rgba(16, 185, 129, 0.06), transparent 62%),
+        radial-gradient(ellipse 58% 40% at 84% -4%, rgba(14, 165, 233, 0.055), transparent 60%),
+        radial-gradient(circle, var(--dot-color) 1px, transparent 1px);
+      background-size: 100% 100%, 100% 100%, 24px 24px;
     }
 
-    /* Frosted glass surface primitives for crisp, uniform specular depth. */
-    .glass-panel {
-      background: rgba(255, 255, 255, 0.68);
-      backdrop-filter: blur(22px) saturate(165%);
-      -webkit-backdrop-filter: blur(22px) saturate(165%);
-      border: 1px solid rgba(255, 255, 255, 0.85);
-      box-shadow:
-        0 10px 30px -12px rgba(15, 23, 42, 0.09),
-        0 2px 6px -2px rgba(15, 23, 42, 0.04),
-        inset 0 1px 0 rgba(255, 255, 255, 0.92);
+    /* Surface primitives */
+    .term-header {
+      background: var(--bg-surface-header);
+      backdrop-filter: blur(20px) saturate(160%);
+      -webkit-backdrop-filter: blur(20px) saturate(160%);
+      border-bottom: 1px solid var(--border-subtle);
+      box-shadow: var(--shadow-header), inset 0 -1px 0 rgba(255, 255, 255, 0.02);
     }
 
-    html.dark .glass-panel {
-      background: rgba(255, 255, 255, 0.042);
-      backdrop-filter: blur(24px) saturate(155%);
-      -webkit-backdrop-filter: blur(24px) saturate(155%);
-      border: 1px solid rgba(255, 255, 255, 0.085);
-      box-shadow:
-        0 14px 36px -14px rgba(0, 0, 0, 0.55),
-        0 2px 8px -2px rgba(0, 0, 0, 0.28),
-        inset 0 1px 0 rgba(255, 255, 255, 0.09);
+    .term-surface {
+      background: var(--bg-surface);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid var(--border-subtle);
+      box-shadow: var(--shadow-card), inset 0 1px 0 var(--specular-top);
     }
 
-    .glass-panel-interactive {
+    .term-control {
+      background: var(--bg-control);
+      border: 1px solid var(--border-subtle);
+      box-shadow: inset 0 1px 0 var(--specular-top);
+      transition: background-color 180ms ease, border-color 180ms ease, transform 180ms ease, box-shadow 180ms ease;
+    }
+
+    .term-control:hover {
+      background: var(--bg-control-hover);
+      border-color: var(--border-strong);
+    }
+
+    .term-chip {
+      background: var(--bg-chip);
+      border: 1px solid var(--border-hairline);
+    }
+
+    .term-callout {
+      background: var(--bg-recessed);
+      border: 1px solid var(--border-hairline);
+      border-left-width: 2px;
+    }
+
+    .term-callout-apply { border-left-color: #10B981; }
+    .term-callout-watch { border-left-color: #F59E0B; }
+    .term-callout-avoid { border-left-color: #F43F5E; }
+
+    /* Bento KPI cards */
+    .kpi-card {
+      position: relative;
+      overflow: hidden;
+      background: var(--bg-surface);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid var(--border-subtle);
+      box-shadow: var(--shadow-card), inset 0 1px 0 var(--specular-top);
       transition:
-        transform 200ms cubic-bezier(0.22, 1, 0.36, 1),
-        border-color 200ms ease,
+        transform 220ms cubic-bezier(0.22, 1, 0.36, 1),
         background-color 200ms ease,
-        box-shadow 200ms ease;
+        border-color 200ms ease,
+        box-shadow 220ms ease;
     }
 
-    .glass-panel-interactive:hover {
+    .kpi-card::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      opacity: 0.9;
+      transition: opacity 220ms ease;
+    }
+
+    .kpi-apply::before {
+      background: radial-gradient(240px circle at 100% 0%, rgba(16, 185, 129, 0.14), transparent 70%);
+    }
+    .kpi-watch::before {
+      background: radial-gradient(240px circle at 100% 0%, rgba(245, 158, 11, 0.13), transparent 70%);
+    }
+    .kpi-avoid::before {
+      background: radial-gradient(240px circle at 100% 0%, rgba(244, 63, 94, 0.13), transparent 70%);
+    }
+
+    .kpi-card:hover {
       transform: translateY(-2px);
-      background: rgba(255, 255, 255, 0.82);
-      border-color: rgba(255, 255, 255, 0.98);
-      box-shadow:
-        0 18px 40px -14px rgba(15, 23, 42, 0.13),
-        0 4px 10px -3px rgba(15, 23, 42, 0.05),
-        inset 0 1px 0 rgba(255, 255, 255, 1);
+      background: var(--bg-surface-hover);
+      border-color: var(--border-strong);
+      box-shadow: var(--shadow-card-hover), inset 0 1px 0 var(--specular-top);
     }
 
-    html.dark .glass-panel-interactive:hover {
-      background: rgba(255, 255, 255, 0.064);
-      border-color: rgba(255, 255, 255, 0.15);
-      box-shadow:
-        0 20px 44px -14px rgba(0, 0, 0, 0.65),
-        0 4px 12px -2px rgba(0, 0, 0, 0.35),
-        inset 0 1px 0 rgba(255, 255, 255, 0.13);
+    .kpi-apply.is-active {
+      border-color: var(--apply-ring);
+      box-shadow: 0 0 0 1px var(--apply-ring), 0 14px 36px -14px var(--apply-glow), inset 0 1px 0 rgba(52, 211, 153, 0.18);
+    }
+    .kpi-watch.is-active {
+      border-color: var(--watch-ring);
+      box-shadow: 0 0 0 1px var(--watch-ring), 0 14px 36px -14px var(--watch-glow), inset 0 1px 0 rgba(251, 191, 36, 0.18);
+    }
+    .kpi-avoid.is-active {
+      border-color: var(--avoid-ring);
+      box-shadow: 0 0 0 1px var(--avoid-ring), 0 14px 36px -14px var(--avoid-glow), inset 0 1px 0 rgba(251, 113, 133, 0.18);
     }
 
-    .glass-control {
-      background: rgba(255, 255, 255, 0.72);
-      backdrop-filter: blur(14px);
-      -webkit-backdrop-filter: blur(14px);
-      border: 1px solid rgba(15, 23, 42, 0.09);
-      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85);
+    /* Signal cards with directional hover glow + top accent hairline */
+    .signal-card {
+      position: relative;
+      overflow: hidden;
+      background: var(--bg-surface);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid var(--border-subtle);
+      box-shadow: var(--shadow-card), inset 0 1px 0 var(--specular-top);
+      animation: cardEnter 380ms cubic-bezier(0.22, 1, 0.36, 1) both;
+      transition:
+        transform 220ms cubic-bezier(0.22, 1, 0.36, 1),
+        background-color 200ms ease,
+        border-color 200ms ease,
+        box-shadow 220ms ease;
     }
 
-    html.dark .glass-control {
-      background: rgba(255, 255, 255, 0.055);
-      border: 1px solid rgba(255, 255, 255, 0.10);
-      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07);
+    .signal-card::before {
+      content: "";
+      position: absolute;
+      inset: 0 0 auto 0;
+      height: 2px;
+      opacity: 0.72;
+      transition: opacity 220ms ease;
+      pointer-events: none;
     }
 
-    .glass-control:hover {
-      background: rgba(255, 255, 255, 0.92);
-      border-color: rgba(15, 23, 42, 0.15);
+    .signal-card::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      opacity: 0;
+      transition: opacity 260ms ease;
+      pointer-events: none;
     }
 
-    html.dark .glass-control:hover {
-      background: rgba(255, 255, 255, 0.095);
-      border-color: rgba(255, 255, 255, 0.18);
+    .signal-apply::before { background: linear-gradient(90deg, #10B981, rgba(16, 185, 129, 0.12) 65%, transparent); }
+    .signal-watch::before { background: linear-gradient(90deg, #F59E0B, rgba(245, 158, 11, 0.12) 65%, transparent); }
+    .signal-avoid::before { background: linear-gradient(90deg, #F43F5E, rgba(244, 63, 94, 0.12) 65%, transparent); }
+
+    .signal-apply::after { background: radial-gradient(320px circle at 0% 0%, rgba(16, 185, 129, 0.08), transparent 65%); }
+    .signal-watch::after { background: radial-gradient(320px circle at 0% 0%, rgba(245, 158, 11, 0.08), transparent 65%); }
+    .signal-avoid::after { background: radial-gradient(320px circle at 0% 0%, rgba(244, 63, 94, 0.08), transparent 65%); }
+
+    .signal-card:hover {
+      transform: translateY(-2px);
+      background: var(--bg-surface-hover);
+    }
+    .signal-card:hover::before { opacity: 1; }
+    .signal-card:hover::after { opacity: 1; }
+
+    .signal-apply:hover {
+      border-color: rgba(16, 185, 129, 0.30);
+      box-shadow: var(--shadow-card-hover), 0 0 0 1px rgba(16, 185, 129, 0.12), 0 12px 32px -18px var(--apply-glow), inset 0 1px 0 var(--specular-top);
+    }
+    .signal-watch:hover {
+      border-color: rgba(245, 158, 11, 0.30);
+      box-shadow: var(--shadow-card-hover), 0 0 0 1px rgba(245, 158, 11, 0.12), 0 12px 32px -18px var(--watch-glow), inset 0 1px 0 var(--specular-top);
+    }
+    .signal-avoid:hover {
+      border-color: rgba(244, 63, 94, 0.30);
+      box-shadow: var(--shadow-card-hover), 0 0 0 1px rgba(244, 63, 94, 0.12), 0 12px 32px -18px var(--avoid-glow), inset 0 1px 0 var(--specular-top);
     }
 
-    .glass-chip {
-      background: rgba(15, 23, 42, 0.045);
-      border: 1px solid rgba(15, 23, 42, 0.07);
+    @keyframes cardEnter {
+      from {
+        opacity: 0;
+        transform: translateY(10px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
     }
 
-    html.dark .glass-chip {
-      background: rgba(255, 255, 255, 0.055);
-      border: 1px solid rgba(255, 255, 255, 0.085);
+    /* Glowing LIVE pulse dot */
+    @keyframes livePulse {
+      0%, 100% { transform: scale(1); opacity: 0.75; }
+      50% { transform: scale(2.1); opacity: 0; }
     }
+    .live-ring {
+      animation: livePulse 2.4s cubic-bezier(0.24, 0, 0.38, 1) infinite;
+    }
+
+    /* Status badges */
+    .badge-apply {
+      background: var(--apply-soft);
+      color: var(--apply);
+      border: 1px solid rgba(16, 185, 129, 0.28);
+    }
+    .badge-watch {
+      background: var(--watch-soft);
+      color: var(--watch);
+      border: 1px solid rgba(245, 158, 11, 0.28);
+    }
+    .badge-avoid {
+      background: var(--avoid-soft);
+      color: var(--avoid);
+      border: 1px solid rgba(244, 63, 94, 0.28);
+    }
+
+    /* Sync button subtle shimmer on hover */
+    .sync-btn {
+      position: relative;
+      overflow: hidden;
+    }
+    .sync-btn::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      transform: translateX(-120%);
+      background: linear-gradient(105deg, transparent 25%, rgba(255, 255, 255, 0.18) 50%, transparent 75%);
+      transition: transform 600ms cubic-bezier(0.22, 1, 0.36, 1);
+      pointer-events: none;
+    }
+    html:not(.dark) .sync-btn::after {
+      background: linear-gradient(105deg, transparent 25%, rgba(16, 185, 129, 0.14) 50%, transparent 75%);
+    }
+    .sync-btn:hover::after {
+      transform: translateX(120%);
+    }
+
+    /* Smooth sliding segmented tab indicator */
+    .seg-track {
+      position: relative;
+      background: var(--bg-track);
+      border: 1px solid var(--border-hairline);
+    }
+    .seg-indicator {
+      position: absolute;
+      top: 4px;
+      bottom: 4px;
+      left: 0;
+      border-radius: 9px;
+      background: #0F172A;
+      box-shadow: 0 2px 8px -2px rgba(15, 23, 42, 0.32);
+      transition:
+        transform 260ms cubic-bezier(0.22, 1, 0.36, 1),
+        width 260ms cubic-bezier(0.22, 1, 0.36, 1),
+        opacity 150ms ease;
+      pointer-events: none;
+    }
+    html.dark .seg-indicator {
+      background: #F1F5F9;
+      box-shadow: 0 2px 10px -2px rgba(0, 0, 0, 0.6);
+    }
+
+    /* Smooth accordion timeline drawer using CSS Grid rows */
+    .timeline-collapse {
+      display: grid;
+      grid-template-rows: 0fr;
+      transition: grid-template-rows 280ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .timeline-collapse.is-open {
+      grid-template-rows: 1fr;
+    }
+    .timeline-collapse-inner {
+      overflow: hidden;
+    }
+
+    /* Shimmer skeleton loader */
+    @keyframes shimmer {
+      0% { background-position: -200% 0; }
+      100% { background-position: 200% 0; }
+    }
+    .skeleton {
+      background: linear-gradient(90deg, var(--skeleton-a) 25%, var(--skeleton-b) 50%, var(--skeleton-a) 75%);
+      background-size: 200% 100%;
+      animation: shimmer 1.5s linear infinite;
+    }
+
+    /* Theme icon animation */
+    .theme-icon {
+      transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1), opacity 200ms ease;
+    }
+    .theme-btn:hover .theme-icon {
+      transform: rotate(18deg) scale(1.06);
+    }
+
+    /* Search spotlight focus ring */
+    .spotlight-input:focus {
+      border-color: rgba(16, 185, 129, 0.55);
+      box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.14), inset 0 1px 0 var(--specular-top);
+    }
+
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+
+    /* Ultra-clean scrollbars */
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(100, 116, 139, 0.28);
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(100, 116, 139, 0.48); }
 
     @media (prefers-reduced-motion: reduce) {
       html { scroll-behavior: auto; }
       *, *::before, *::after {
         animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
         transition-duration: 0.01ms !important;
       }
-      .glass-panel-interactive:hover { transform: none; }
+      .signal-card:hover, .kpi-card:hover { transform: none; }
     }
   </style>
   {% block head %}{% endblock %}
 </head>
 <body
-  class="glass-canvas min-h-screen font-sans text-slate-900 antialiased dark:text-slate-100"
+  class="min-h-screen font-sans antialiased"
   x-data="appShell()"
   data-active-run-id="{{ active_run_id or '' }}"
-  x-init="initSyncState()"
+  x-init="initApp()"
+  @keydown.window="handleGlobalKey($event)"
 >
-  <a href="#main-content" class="sr-only focus:not-sr-only focus:fixed focus:left-5 focus:top-5 focus:z-50 focus:rounded-xl focus:bg-slate-900 focus:px-3.5 focus:py-2 focus:text-xs focus:font-medium focus:text-white dark:focus:bg-white dark:focus:text-slate-900">Skip to content</a>
+  <div class="terminal-backdrop" aria-hidden="true"></div>
 
-  <!-- Floating glass top bar -->
-  <div class="sticky top-0 z-30 px-4 pt-4 sm:px-6 sm:pt-5">
-    <header class="glass-panel mx-auto flex h-14 max-w-6xl items-center justify-between gap-4 rounded-2xl px-4 sm:px-5">
-      <a href="/" class="flex items-center gap-2.5 text-slate-900 transition hover:opacity-85 dark:text-white">
-        <span class="flex h-7 w-7 items-center justify-center rounded-lg bg-emerald-500/15 text-emerald-600 ring-1 ring-inset ring-emerald-500/25 dark:bg-emerald-400/15 dark:text-emerald-400 dark:ring-emerald-400/25" aria-hidden="true">
-          <svg viewBox="0 0 24 24" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M4 16.5 9.5 11l3.5 3.5L20 7.5"></path>
-            <path d="M15.5 7.5H20V12"></path>
+  <a href="#main-content" class="sr-only focus:not-sr-only focus:fixed focus:left-5 focus:top-5 focus:z-50 focus:rounded-xl focus:bg-emerald-500 focus:px-4 py-2 focus:text-xs focus:font-semibold focus:text-slate-950">Skip to content</a>
+
+  <!-- Sticky Floating Glass Header -->
+  <header class="term-header sticky top-0 z-40">
+    <div class="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
+      <!-- Brand -->
+      <a href="/" class="group flex min-w-0 items-center gap-3 focus:outline-none">
+        <span class="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-500/15 text-emerald-600 ring-1 ring-inset ring-emerald-500/35 shadow-[0_0_20px_-4px_rgba(16,185,129,0.45)] transition duration-200 group-hover:scale-105 dark:text-emerald-400">
+          <!-- Custom sharp pulse / radar SVG mark -->
+          <svg viewBox="0 0 24 24" class="h-[18px] w-[18px]" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M3 12h3.5l2.3-6 4 12 2.7-6H21"></path>
           </svg>
         </span>
-        <span class="text-[14.5px] font-semibold tracking-[-0.015em]">{{ app_name }}</span>
+        <div class="flex min-w-0 items-center gap-2.5">
+          <span class="truncate text-[15px] font-bold tracking-[-0.02em] text-slate-900 dark:text-slate-100">{{ app_name }}</span>
+          <span class="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-[0.08em] text-emerald-700 dark:text-emerald-400">
+            <span class="relative flex h-1.5 w-1.5">
+              <span class="live-ring absolute inline-flex h-full w-full rounded-full bg-emerald-400"></span>
+              <span class="relative inline-flex h-1.5 w-1.5 rounded-full bg-emerald-500 dark:bg-emerald-400"></span>
+            </span>
+            Live
+          </span>
+        </div>
       </a>
 
-      <div class="flex items-center gap-2.5">
+      <!-- Right actions -->
+      <div class="flex shrink-0 items-center gap-2.5">
         {% block header_meta %}{% endblock %}
 
         <button type="button" id="sync-now-button" @click="triggerSync()" :disabled="syncLoading"
-                class="glass-control inline-flex h-9 items-center gap-2 rounded-xl px-3.5 text-xs font-medium text-slate-800 transition focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/60 disabled:cursor-wait disabled:opacity-60 dark:text-slate-100">
-          <svg x-show="syncLoading" x-cloak viewBox="0 0 24 24" class="h-3.5 w-3.5 animate-spin text-emerald-600 dark:text-emerald-400" fill="none" aria-hidden="true">
+                class="sync-btn term-control inline-flex h-9 items-center gap-2 rounded-xl px-3.5 text-xs font-semibold text-slate-800 hover:-translate-y-px focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/60 disabled:cursor-wait disabled:opacity-70 dark:text-slate-100">
+          <svg x-show="syncLoading" x-cloak viewBox="0 0 24 24" class="h-3.5 w-3.5 animate-spin text-emerald-500" fill="none" aria-hidden="true">
             <circle cx="12" cy="12" r="9" stroke="currentColor" stroke-opacity="0.25" stroke-width="2.5"></circle>
             <path d="M21 12a9 9 0 0 0-9-9" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"></path>
           </svg>
-          <svg x-show="!syncLoading" viewBox="0 0 24 24" class="h-3.5 w-3.5 text-slate-500 dark:text-slate-400" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <svg x-show="!syncLoading" viewBox="0 0 24 24" class="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M21 12a9 9 0 0 1-15.3 6.4L3 16"></path>
             <path d="M3 21v-5h5"></path>
             <path d="M3 12a9 9 0 0 1 15.3-6.4L21 8"></path>
@@ -205,40 +533,43 @@
         </button>
 
         <button id="themeToggle" type="button"
-                class="glass-control flex h-9 w-9 items-center justify-center rounded-xl text-slate-600 transition focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/60 dark:text-slate-300"
+                class="theme-btn term-control flex h-9 w-9 items-center justify-center rounded-xl text-slate-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/60 dark:text-slate-300"
                 aria-label="Toggle theme" title="Toggle light / dark theme">
-          <svg viewBox="0 0 24 24" class="hidden h-4 w-4 dark:block" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <svg viewBox="0 0 24 24" class="theme-icon hidden h-4 w-4 dark:block" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <circle cx="12" cy="12" r="4"></circle>
             <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"></path>
           </svg>
-          <svg viewBox="0 0 24 24" class="h-4 w-4 dark:hidden" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <svg viewBox="0 0 24 24" class="theme-icon h-4 w-4 dark:hidden" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"></path>
           </svg>
         </button>
       </div>
-    </header>
-  </div>
+    </div>
+  </header>
 
-  <main id="main-content" class="mx-auto w-full max-w-6xl px-4 pb-6 pt-5 sm:px-6 sm:pt-6">
-    <!-- Live sync status bar -->
+  <main id="main-content" class="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
+    <!-- Live Sync Status Banner -->
     <div x-show="syncVisible" x-cloak x-transition.opacity.duration.200ms
-         class="glass-panel mb-6 rounded-2xl px-5 py-3.5 text-xs"
+         class="term-surface mb-6 rounded-2xl px-5 py-3.5 text-xs"
          :class="{
-           '!border-emerald-400/40 !bg-emerald-500/10 text-emerald-900 dark:text-emerald-100': syncTone === 'success',
+           '!border-emerald-500/40 !bg-emerald-500/10 text-emerald-900 dark:text-emerald-200': syncTone === 'success',
            'text-slate-800 dark:text-slate-100': syncTone === 'running',
-           '!border-amber-400/40 !bg-amber-500/10 text-amber-900 dark:text-amber-100': syncTone === 'warning',
-           '!border-rose-400/40 !bg-rose-500/10 text-rose-900 dark:text-rose-100': syncTone === 'error'
+           '!border-amber-500/40 !bg-amber-500/10 text-amber-900 dark:text-amber-200': syncTone === 'warning',
+           '!border-rose-500/40 !bg-rose-500/10 text-rose-900 dark:text-rose-200': syncTone === 'error'
          }"
          role="status" aria-live="polite">
       <div class="flex items-center justify-between gap-4">
-        <div class="flex items-center gap-2.5">
-          <svg x-show="syncLoading" x-cloak viewBox="0 0 24 24" class="h-4 w-4 shrink-0 animate-spin text-emerald-600 dark:text-emerald-400" fill="none" aria-hidden="true">
+        <div class="flex items-center gap-3">
+          <svg x-show="syncLoading" x-cloak viewBox="0 0 24 24" class="h-4 w-4 shrink-0 animate-spin text-emerald-500" fill="none" aria-hidden="true">
             <circle cx="12" cy="12" r="9" stroke="currentColor" stroke-opacity="0.25" stroke-width="2.5"></circle>
             <path d="M21 12a9 9 0 0 0-9-9" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"></path>
           </svg>
+          <span x-show="!syncLoading && syncTone === 'success'" x-cloak class="h-2 w-2 rounded-full bg-emerald-500"></span>
+          <span x-show="!syncLoading && syncTone === 'warning'" x-cloak class="h-2 w-2 rounded-full bg-amber-500"></span>
+          <span x-show="!syncLoading && syncTone === 'error'" x-cloak class="h-2 w-2 rounded-full bg-rose-500"></span>
           <p class="leading-relaxed">
             <span class="font-semibold" x-text="syncTitle"></span>
-            <span x-show="syncMessage" class="ml-1.5 opacity-80" x-text="syncMessage"></span>
+            <span x-show="syncMessage" class="ml-1.5 font-mono text-[11px] opacity-80" x-text="syncMessage"></span>
           </p>
         </div>
         <button x-show="!syncLoading" type="button" @click="dismissSyncBanner()"
@@ -252,9 +583,9 @@
     {% block content %}{% endblock %}
   </main>
 
-  <footer class="mx-auto w-full max-w-6xl px-4 pb-8 pt-2 sm:px-6">
-    <div class="flex flex-col gap-1.5 border-t border-slate-900/[0.07] pt-5 text-xs text-slate-500 dark:border-white/[0.07] dark:text-slate-400 sm:flex-row sm:items-center sm:justify-between">
-      <span>Updated daily at 3:00 PM IST. Times shown in IST.</span>
+  <footer class="mx-auto w-full max-w-7xl px-4 pb-10 pt-2 sm:px-6 lg:px-8">
+    <div class="flex flex-col gap-1.5 border-t border-slate-900/10 pt-5 text-xs text-slate-500 dark:border-white/10 dark:text-slate-500 sm:flex-row sm:items-center sm:justify-between">
+      <span class="font-mono text-[11px]">Updated daily at 3:00 PM IST · All times IST</span>
       <span>For informational tracking only.</span>
     </div>
   </footer>
@@ -263,10 +594,17 @@
     function appShell() {
       return {
         tab: "APPLY",
+        category: "ALL",
+        categories: [],
         search: "",
         showOlder: false,
         visibleCount: 0,
+        openTimelines: {},
 
+        // Sliding segmented indicator state
+        indicatorStyle: "opacity: 0; width: 0px; transform: translateX(0px);",
+
+        // Sync state
         syncLoading: false,
         syncVisible: false,
         syncTone: "running",
@@ -277,14 +615,133 @@
         _pollTimer: null,
         _pollStartedMs: null,
 
+        initApp() {
+          this.initCategories();
+          this.hydrateRelativeTimes();
+          this.initSyncState();
+          this.$nextTick(() => {
+            this.moveTabIndicator();
+            this.refreshVisibleCount();
+          });
+          window.addEventListener("resize", () => this.moveTabIndicator());
+          if (document.fonts && document.fonts.ready) {
+            document.fonts.ready.then(() => this.moveTabIndicator());
+          }
+        },
+
+        handleGlobalKey(event) {
+          const input = document.getElementById("ipo-search");
+          if (!input) return;
+          const tag = (document.activeElement && document.activeElement.tagName) || "";
+          const inEditable = tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT";
+
+          if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+            event.preventDefault();
+            input.focus();
+            input.select();
+            return;
+          }
+          if (event.key === "/" && !inEditable) {
+            event.preventDefault();
+            input.focus();
+            return;
+          }
+          if (event.key === "Escape" && document.activeElement === input) {
+            if (this.search) {
+              this.search = "";
+              this.refreshVisibleCount();
+            } else {
+              input.blur();
+            }
+          }
+        },
+
+        initCategories() {
+          const found = new Set();
+          document.querySelectorAll("[data-ipo-card]").forEach((card) => {
+            const seg = (card.dataset.segment || "").trim();
+            const cat = (card.dataset.category || "").trim();
+            if (seg === "MAINBOARD") found.add("Mainboard");
+            if (seg === "SME") found.add("SME");
+            if (cat) found.add(cat);
+          });
+          // Stable order: Mainboard, SME first, then alphabetical categories.
+          const priority = ["Mainboard", "SME"];
+          const ordered = [];
+          priority.forEach((item) => {
+            if (found.has(item)) {
+              ordered.push(item);
+              found.delete(item);
+            }
+          });
+          Array.from(found).sort((a, b) => a.localeCompare(b)).forEach((item) => ordered.push(item));
+          this.categories = ordered;
+        },
+
+        hydrateRelativeTimes() {
+          const nowMs = Date.now();
+          document.querySelectorAll("[data-relative-utc]").forEach((el) => {
+            let raw = (el.dataset.relativeUtc || "").trim();
+            if (!raw) return;
+            if (!/(?:Z|[+-]\d{2}:\d{2})$/i.test(raw)) raw += "Z";
+            const parsed = Date.parse(raw);
+            if (Number.isNaN(parsed)) return;
+            const diffSec = Math.max(0, Math.floor((nowMs - parsed) / 1000));
+            let label = "";
+            if (diffSec < 60) label = "just now";
+            else if (diffSec < 3600) label = Math.floor(diffSec / 60) + "m ago";
+            else if (diffSec < 86400) label = Math.floor(diffSec / 3600) + "h ago";
+            else if (diffSec < 604800) label = Math.floor(diffSec / 86400) + "d ago";
+            else if (diffSec < 2592000) label = Math.floor(diffSec / 604800) + "w ago";
+            else label = Math.floor(diffSec / 2592000) + "mo ago";
+            el.textContent = label;
+          });
+        },
+
+        setTab(newTab) {
+          this.tab = newTab;
+          this.$nextTick(() => {
+            this.moveTabIndicator();
+            this.refreshVisibleCount();
+          });
+        },
+
+        moveTabIndicator() {
+          const track = this.$refs.tabTrack;
+          if (!track) return;
+          const active = track.querySelector('[data-tab-btn="' + this.tab + '"]');
+          if (!active) return;
+          this.indicatorStyle =
+            "opacity: 1; width: " + active.offsetWidth + "px; transform: translateX(" + active.offsetLeft + "px);";
+        },
+
+        toggleTimeline(id) {
+          this.openTimelines[id] = !this.openTimelines[id];
+        },
+
+        isTimelineOpen(id) {
+          return !!this.openTimelines[id];
+        },
+
+        cardMatchesCategory(el) {
+          if (this.category === "ALL") return true;
+          const target = this.category.toLowerCase();
+          const seg = (el.dataset.segment || "").toLowerCase();
+          const cat = (el.dataset.category || "").toLowerCase();
+          if (target === "mainboard") return seg === "mainboard";
+          if (target === "sme") return seg === "sme";
+          return cat === target;
+        },
+
         cardVisible(el) {
           const status = el.dataset.status || "";
           const isRecent = el.dataset.recent === "1";
           const haystack = (el.dataset.search || "").toLowerCase();
           const query = this.search.trim().toLowerCase();
           const inTab = this.tab === "ALL" || status === this.tab;
+          const inCategory = this.cardMatchesCategory(el);
           const inWindow = this.showOlder || query.length > 0 || isRecent;
-          return inTab && inWindow && (!query || haystack.includes(query));
+          return inTab && inCategory && inWindow && (!query || haystack.includes(query));
         },
 
         refreshVisibleCount() {

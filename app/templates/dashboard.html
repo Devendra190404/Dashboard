@@ -2,205 +2,374 @@
 {% block title %}IPO Calls · {{ app_name }}{% endblock %}
 
 {% block header_meta %}
-<span class="hidden items-center rounded-xl px-3 py-1.5 text-xs font-medium text-slate-600 glass-chip dark:text-slate-300 sm:inline-flex">
+<span class="term-chip hidden h-9 items-center gap-2 rounded-xl px-3 font-mono text-[11px] font-medium tabular-nums text-slate-600 dark:text-slate-300 md:inline-flex">
+  <span class="h-1.5 w-1.5 rounded-full bg-slate-400/70 dark:bg-slate-500"></span>
   Updated {{ summary.last_successful_sync_ist }}
 </span>
 {% endblock %}
 
 {% block content %}
-<div class="space-y-6" x-effect="tab + '|' + search + '|' + showOlder; setTimeout(() => refreshVisibleCount(), 0)">
+{% set r_total = recent_counts.ALL if recent_counts.ALL > 0 else 1 %}
+{% set a_total = counts.ALL if counts.ALL > 0 else 1 %}
+{% set r_apply_pct = ((recent_counts.APPLY * 100) / r_total)|round|int if recent_counts.ALL > 0 else 0 %}
+{% set r_watch_pct = ((recent_counts.WATCH * 100) / r_total)|round|int if recent_counts.ALL > 0 else 0 %}
+{% set r_avoid_pct = ((recent_counts.AVOID * 100) / r_total)|round|int if recent_counts.ALL > 0 else 0 %}
+{% set a_apply_pct = ((counts.APPLY * 100) / a_total)|round|int if counts.ALL > 0 else 0 %}
+{% set a_watch_pct = ((counts.WATCH * 100) / a_total)|round|int if counts.ALL > 0 else 0 %}
+{% set a_avoid_pct = ((counts.AVOID * 100) / a_total)|round|int if counts.ALL > 0 else 0 %}
+
+<div class="space-y-6"
+     x-effect="tab + '|' + category + '|' + search + '|' + showOlder; setTimeout(() => { refreshVisibleCount(); moveTabIndicator(); }, 0)">
 
   <!-- Mobile last-updated line -->
-  <div class="flex items-center justify-between px-1 text-xs text-slate-500 dark:text-slate-400 sm:hidden">
-    <span>Last updated: {{ summary.last_successful_sync_ist }}</span>
+  <div class="flex items-center justify-between px-0.5 font-mono text-[11px] text-slate-500 dark:text-slate-400 md:hidden">
+    <span>Last updated · {{ summary.last_successful_sync_ist }}</span>
   </div>
 
   {% if latest_run and latest_run.status == 'FAILED' %}
-  <div class="glass-panel rounded-2xl !border-rose-400/40 !bg-rose-500/10 px-5 py-3.5 text-xs text-rose-900 dark:text-rose-100">
+  <div class="term-surface rounded-2xl !border-rose-500/40 !bg-rose-500/10 px-5 py-3.5 text-xs text-rose-900 dark:text-rose-200">
     The last sync did not complete. Click <button type="button" @click="triggerSync()" class="font-semibold underline underline-offset-2">Sync</button> to retry.
   </div>
   {% elif latest_run and latest_run.status == 'PARTIAL' %}
-  <div class="glass-panel rounded-2xl !border-amber-400/40 !bg-amber-500/10 px-5 py-3.5 text-xs text-amber-900 dark:text-amber-100">
+  <div class="term-surface rounded-2xl !border-amber-500/40 !bg-amber-500/10 px-5 py-3.5 text-xs text-amber-900 dark:text-amber-200">
     The last sync finished partially. Click <button type="button" @click="triggerSync()" class="font-semibold underline underline-offset-2">Sync</button> to finish updating.
   </div>
   {% endif %}
 
-  <!-- 3 equal floating glass summary cards -->
-  <section class="grid grid-cols-3 gap-3 sm:gap-4" aria-label="IPO call summary">
-    <button type="button" @click="tab = 'APPLY'"
-            :class="tab === 'APPLY' ? 'ring-1 ring-emerald-500/50 !border-emerald-400/50' : ''"
-            class="glass-panel glass-panel-interactive flex min-h-[104px] flex-col justify-between rounded-2xl p-4 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/60 sm:min-h-[116px] sm:p-5">
-      <div class="flex w-full items-center justify-between gap-2">
-        <span class="text-xs font-medium text-slate-600 dark:text-slate-300">Apply</span>
-        <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-emerald-500/15 text-emerald-600 ring-1 ring-inset ring-emerald-500/20 dark:bg-emerald-400/15 dark:text-emerald-400 dark:ring-emerald-400/20">
-          <svg viewBox="0 0 24 24" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"></path></svg>
-        </span>
-      </div>
-      <div class="mt-3 flex items-baseline gap-2">
-        <span class="text-2xl font-bold leading-none tracking-tight tabular-nums text-slate-900 dark:text-white sm:text-3xl" x-text="showOlder ? '{{ counts.APPLY }}' : '{{ recent_counts.APPLY }}'">{{ recent_counts.APPLY }}</span>
-        <span class="hidden text-xs font-medium text-slate-500 dark:text-slate-400 sm:inline">active calls</span>
-      </div>
-    </button>
+  <!-- ============================================================ -->
+  <!-- Bento Hero Signal Summary + Sentiment Bar                    -->
+  <!-- ============================================================ -->
+  <section aria-label="Signal summary" class="space-y-3">
+    <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
+      <!-- Apply KPI -->
+      <button type="button" @click="setTab('APPLY')"
+              :class="{ 'is-active': tab === 'APPLY' }"
+              class="kpi-card kpi-apply group flex min-h-[132px] flex-col justify-between rounded-2xl p-5 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/60">
+        <div class="relative z-10 flex w-full items-center justify-between gap-2">
+          <span class="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.08em] text-slate-600 dark:text-slate-300">
+            <span class="h-2 w-2 rounded-full bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.75)] dark:bg-emerald-400"></span>
+            Apply
+          </span>
+          <span class="rounded-full bg-emerald-500/10 px-2 py-0.5 font-mono text-[11px] font-semibold tabular-nums text-emerald-700 ring-1 ring-inset ring-emerald-500/20 dark:text-emerald-400"
+                x-text="(showOlder ? '{{ a_apply_pct }}' : '{{ r_apply_pct }}') + '%'">{{ r_apply_pct }}%</span>
+        </div>
+        <div class="relative z-10 mt-5 flex items-baseline justify-between gap-3">
+          <span class="font-mono text-[42px] font-bold leading-none tracking-[-0.03em] tabular-nums text-slate-900 dark:text-slate-100 sm:text-[46px]"
+                x-text="showOlder ? '{{ counts.APPLY }}' : '{{ recent_counts.APPLY }}'">{{ recent_counts.APPLY }}</span>
+          <span class="text-xs font-medium text-slate-500 dark:text-slate-400">
+            <span class="font-mono font-semibold tabular-nums text-slate-700 dark:text-slate-300" x-text="showOlder ? '{{ counts.APPLY }}' : '{{ recent_counts.APPLY }}'">{{ recent_counts.APPLY }}</span> active calls
+          </span>
+        </div>
+      </button>
 
-    <button type="button" @click="tab = 'WATCH'"
-            :class="tab === 'WATCH' ? 'ring-1 ring-amber-500/50 !border-amber-400/50' : ''"
-            class="glass-panel glass-panel-interactive flex min-h-[104px] flex-col justify-between rounded-2xl p-4 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-500/60 sm:min-h-[116px] sm:p-5">
-      <div class="flex w-full items-center justify-between gap-2">
-        <span class="text-xs font-medium text-slate-600 dark:text-slate-300">Watch</span>
-        <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-amber-500/15 text-amber-600 ring-1 ring-inset ring-amber-500/20 dark:bg-amber-400/15 dark:text-amber-400 dark:ring-amber-400/20">
-          <svg viewBox="0 0 24 24" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path></svg>
-        </span>
-      </div>
-      <div class="mt-3 flex items-baseline gap-2">
-        <span class="text-2xl font-bold leading-none tracking-tight tabular-nums text-slate-900 dark:text-white sm:text-3xl" x-text="showOlder ? '{{ counts.WATCH }}' : '{{ recent_counts.WATCH }}'">{{ recent_counts.WATCH }}</span>
-        <span class="hidden text-xs font-medium text-slate-500 dark:text-slate-400 sm:inline">on hold</span>
-      </div>
-    </button>
+      <!-- Watch KPI -->
+      <button type="button" @click="setTab('WATCH')"
+              :class="{ 'is-active': tab === 'WATCH' }"
+              class="kpi-card kpi-watch group flex min-h-[132px] flex-col justify-between rounded-2xl p-5 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-500/60">
+        <div class="relative z-10 flex w-full items-center justify-between gap-2">
+          <span class="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.08em] text-slate-600 dark:text-slate-300">
+            <span class="h-2 w-2 rounded-full bg-amber-500 shadow-[0_0_8px_rgba(245,158,11,0.75)] dark:bg-amber-400"></span>
+            Watch
+          </span>
+          <span class="rounded-full bg-amber-500/10 px-2 py-0.5 font-mono text-[11px] font-semibold tabular-nums text-amber-700 ring-1 ring-inset ring-amber-500/20 dark:text-amber-400"
+                x-text="(showOlder ? '{{ a_watch_pct }}' : '{{ r_watch_pct }}') + '%'">{{ r_watch_pct }}%</span>
+        </div>
+        <div class="relative z-10 mt-5 flex items-baseline justify-between gap-3">
+          <span class="font-mono text-[42px] font-bold leading-none tracking-[-0.03em] tabular-nums text-slate-900 dark:text-slate-100 sm:text-[46px]"
+                x-text="showOlder ? '{{ counts.WATCH }}' : '{{ recent_counts.WATCH }}'">{{ recent_counts.WATCH }}</span>
+          <span class="text-xs font-medium text-slate-500 dark:text-slate-400">
+            <span class="font-mono font-semibold tabular-nums text-slate-700 dark:text-slate-300" x-text="showOlder ? '{{ counts.WATCH }}' : '{{ recent_counts.WATCH }}'">{{ recent_counts.WATCH }}</span> on hold
+          </span>
+        </div>
+      </button>
 
-    <button type="button" @click="tab = 'AVOID'"
-            :class="tab === 'AVOID' ? 'ring-1 ring-rose-500/50 !border-rose-400/50' : ''"
-            class="glass-panel glass-panel-interactive flex min-h-[104px] flex-col justify-between rounded-2xl p-4 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-500/60 sm:min-h-[116px] sm:p-5">
-      <div class="flex w-full items-center justify-between gap-2">
-        <span class="text-xs font-medium text-slate-600 dark:text-slate-300">Avoid</span>
-        <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-rose-500/15 text-rose-600 ring-1 ring-inset ring-rose-500/20 dark:bg-rose-400/15 dark:text-rose-400 dark:ring-rose-400/20">
-          <svg viewBox="0 0 24 24" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg>
-        </span>
+      <!-- Avoid KPI -->
+      <button type="button" @click="setTab('AVOID')"
+              :class="{ 'is-active': tab === 'AVOID' }"
+              class="kpi-card kpi-avoid group flex min-h-[132px] flex-col justify-between rounded-2xl p-5 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-500/60">
+        <div class="relative z-10 flex w-full items-center justify-between gap-2">
+          <span class="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.08em] text-slate-600 dark:text-slate-300">
+            <span class="h-2 w-2 rounded-full bg-rose-500 shadow-[0_0_8px_rgba(244,63,94,0.75)] dark:bg-rose-400"></span>
+            Avoid
+          </span>
+          <span class="rounded-full bg-rose-500/10 px-2 py-0.5 font-mono text-[11px] font-semibold tabular-nums text-rose-700 ring-1 ring-inset ring-rose-500/20 dark:text-rose-400"
+                x-text="(showOlder ? '{{ a_avoid_pct }}' : '{{ r_avoid_pct }}') + '%'">{{ r_avoid_pct }}%</span>
+        </div>
+        <div class="relative z-10 mt-5 flex items-baseline justify-between gap-3">
+          <span class="font-mono text-[42px] font-bold leading-none tracking-[-0.03em] tabular-nums text-slate-900 dark:text-slate-100 sm:text-[46px]"
+                x-text="showOlder ? '{{ counts.AVOID }}' : '{{ recent_counts.AVOID }}'">{{ recent_counts.AVOID }}</span>
+          <span class="text-xs font-medium text-slate-500 dark:text-slate-400">
+            <span class="font-mono font-semibold tabular-nums text-slate-700 dark:text-slate-300" x-text="showOlder ? '{{ counts.AVOID }}' : '{{ recent_counts.AVOID }}'">{{ recent_counts.AVOID }}</span> passing
+          </span>
+        </div>
+      </button>
+    </div>
+
+    <!-- Thin Segmented Signal Sentiment Bar -->
+    <div class="term-surface flex flex-col gap-2.5 rounded-2xl px-4 py-3 sm:flex-row sm:items-center sm:gap-4 sm:px-5">
+      <span class="shrink-0 font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-slate-500 dark:text-slate-400">Signal Split</span>
+      <div class="flex h-2 w-full overflow-hidden rounded-full bg-slate-900/5 dark:bg-white/5" role="img" aria-label="Signal sentiment distribution">
+        <div class="h-full bg-emerald-500 transition-all duration-500 ease-out"
+             :style="'width: ' + (showOlder ? '{{ a_apply_pct }}' : '{{ r_apply_pct }}') + '%'"
+             title="Apply"></div>
+        <div class="h-full bg-amber-400 transition-all duration-500 ease-out"
+             :style="'width: ' + (showOlder ? '{{ a_watch_pct }}' : '{{ r_watch_pct }}') + '%'"
+             title="Watch"></div>
+        <div class="h-full bg-rose-500 transition-all duration-500 ease-out"
+             :style="'width: ' + (showOlder ? '{{ a_avoid_pct }}' : '{{ r_avoid_pct }}') + '%'"
+             title="Avoid"></div>
       </div>
-      <div class="mt-3 flex items-baseline gap-2">
-        <span class="text-2xl font-bold leading-none tracking-tight tabular-nums text-slate-900 dark:text-white sm:text-3xl" x-text="showOlder ? '{{ counts.AVOID }}' : '{{ recent_counts.AVOID }}'">{{ recent_counts.AVOID }}</span>
-        <span class="hidden text-xs font-medium text-slate-500 dark:text-slate-400 sm:inline">passing</span>
+      <div class="flex shrink-0 items-center gap-3 font-mono text-[11px] tabular-nums text-slate-500 dark:text-slate-400">
+        <span class="inline-flex items-center gap-1"><span class="h-1.5 w-1.5 rounded-full bg-emerald-500"></span><span x-text="(showOlder ? '{{ a_apply_pct }}' : '{{ r_apply_pct }}') + '%'">{{ r_apply_pct }}%</span></span>
+        <span class="inline-flex items-center gap-1"><span class="h-1.5 w-1.5 rounded-full bg-amber-400"></span><span x-text="(showOlder ? '{{ a_watch_pct }}' : '{{ r_watch_pct }}') + '%'">{{ r_watch_pct }}%</span></span>
+        <span class="inline-flex items-center gap-1"><span class="h-1.5 w-1.5 rounded-full bg-rose-500"></span><span x-text="(showOlder ? '{{ a_avoid_pct }}' : '{{ r_avoid_pct }}') + '%'">{{ r_avoid_pct }}%</span></span>
       </div>
-    </button>
+    </div>
   </section>
 
-  <!-- Floating glass toolbar -->
-  <section class="glass-panel flex flex-col gap-3 rounded-2xl p-2.5 sm:flex-row sm:items-center sm:justify-between">
-    <div class="flex flex-wrap items-center gap-2">
-      <div class="inline-flex h-9 items-center gap-0.5 rounded-xl bg-slate-900/[0.045] p-0.5 dark:bg-white/[0.04]" role="tablist" aria-label="Filter calls by status">
-        {% for tab_key, tab_label, recent_n, all_n in [
-          ('APPLY', 'Apply', recent_counts.APPLY, counts.APPLY),
-          ('WATCH', 'Watch', recent_counts.WATCH, counts.WATCH),
-          ('AVOID', 'Avoid', recent_counts.AVOID, counts.AVOID),
-          ('ALL', 'All', recent_counts.ALL, counts.ALL)
-        ] %}
-        <button type="button" role="tab" :aria-selected="(tab === '{{ tab_key }}').toString()" @click="tab = '{{ tab_key }}'"
-                :class="tab === '{{ tab_key }}' ? 'bg-slate-900 text-white shadow-sm dark:bg-white dark:text-slate-950' : 'text-slate-600 hover:bg-white/60 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-white/[0.06] dark:hover:text-white'"
-                class="inline-flex h-8 items-center gap-1.5 rounded-[10px] px-3.5 text-xs font-semibold transition focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/60">
-          <span>{{ tab_label }}</span>
-          <span class="tabular-nums opacity-70" x-text="showOlder ? '{{ all_n }}' : '{{ recent_n }}'">{{ recent_n }}</span>
+  <!-- ============================================================ -->
+  <!-- Command-Style Filter & Spotlight Search Toolbar              -->
+  <!-- ============================================================ -->
+  <section class="term-surface space-y-3 rounded-2xl p-3 sm:p-4" aria-label="Filter and search controls">
+    <div class="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+      <div class="flex flex-wrap items-center gap-2.5">
+        <!-- Segmented control with smooth sliding indicator -->
+        <div x-ref="tabTrack" class="seg-track inline-flex h-10 items-center rounded-xl p-1" role="tablist" aria-label="Filter calls by status">
+          <span class="seg-indicator" :style="indicatorStyle" aria-hidden="true"></span>
+          {% for tab_key, tab_label, recent_n, all_n in [
+            ('APPLY', 'Apply', recent_counts.APPLY, counts.APPLY),
+            ('WATCH', 'Watch', recent_counts.WATCH, counts.WATCH),
+            ('AVOID', 'Avoid', recent_counts.AVOID, counts.AVOID),
+            ('ALL', 'All', recent_counts.ALL, counts.ALL)
+          ] %}
+          <button type="button" role="tab"
+                  data-tab-btn="{{ tab_key }}"
+                  :aria-selected="(tab === '{{ tab_key }}').toString()"
+                  @click="tab = '{{ tab_key }}'"
+                  :class="tab === '{{ tab_key }}' ? 'text-white dark:text-slate-950' : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100'"
+                  class="relative z-10 inline-flex h-8 items-center gap-1.5 rounded-lg px-3.5 text-xs font-semibold transition-colors duration-200 focus:outline-none">
+            <span>{{ tab_label }}</span>
+            <span class="font-mono text-[11px] tabular-nums opacity-75" x-text="showOlder ? '{{ all_n }}' : '{{ recent_n }}'">{{ recent_n }}</span>
+          </button>
+          {% endfor %}
+        </div>
+
+        {% if older_count > 0 %}
+        <button type="button" x-show="search.trim().length === 0" @click="showOlder = !showOlder"
+                class="term-control inline-flex h-10 items-center gap-1.5 rounded-xl px-3.5 text-xs font-medium text-slate-600 dark:text-slate-300">
+          <svg viewBox="0 0 24 24" class="h-3.5 w-3.5 text-slate-400" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path></svg>
+          <span x-show="!showOlder">Show older ({{ older_count }})</span>
+          <span x-show="showOlder" x-cloak>Last {{ recent_days }}d only</span>
         </button>
-        {% endfor %}
+        {% endif %}
       </div>
 
-      {% if older_count > 0 %}
-      <button type="button" x-show="search.trim().length === 0" @click="showOlder = !showOlder"
-              class="glass-chip inline-flex h-9 items-center rounded-xl px-3 text-xs font-medium text-slate-600 transition hover:bg-white/75 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-white/[0.09] dark:hover:text-white">
-        <span x-show="!showOlder">Show older ({{ older_count }})</span>
-        <span x-show="showOlder" x-cloak>Last {{ recent_days }} days only</span>
-      </button>
-      {% endif %}
+      <!-- Spotlight-style Search Input -->
+      <div class="relative w-full lg:w-80">
+        <label for="ipo-search" class="sr-only">Search IPOs</label>
+        <svg viewBox="0 0 24 24" class="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="11" cy="11" r="7"></circle>
+          <path d="m20 20-3.5-3.5"></path>
+        </svg>
+        <input id="ipo-search" type="search" x-model="search" autocomplete="off" spellcheck="false"
+               placeholder="Search IPO..."
+               class="spotlight-input term-control h-10 w-full rounded-xl pl-10 pr-16 text-xs font-medium text-slate-900 outline-none placeholder:text-slate-400 dark:text-slate-100 dark:placeholder:text-slate-500">
+        <kbd x-show="search.length === 0"
+             class="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 rounded-md border border-slate-900/10 bg-slate-900/5 px-1.5 py-0.5 font-mono text-[10px] font-medium text-slate-500 dark:border-white/10 dark:bg-white/5 dark:text-slate-400">/</kbd>
+        <button type="button" x-show="search.length > 0" x-cloak @click="search = ''; $nextTick(() => document.getElementById('ipo-search')?.focus())"
+                class="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-md p-1 text-slate-400 transition hover:bg-slate-900/5 hover:text-slate-800 dark:hover:bg-white/10 dark:hover:text-slate-100"
+                aria-label="Clear search">
+          <svg viewBox="0 0 24 24" class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg>
+        </button>
+      </div>
     </div>
 
-    <div class="relative w-full sm:w-64">
-      <label for="ipo-search" class="sr-only">Search IPOs</label>
-      <svg viewBox="0 0 24 24" class="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <circle cx="11" cy="11" r="7"></circle>
-        <path d="m20 20-3.5-3.5"></path>
-      </svg>
-      <input id="ipo-search" type="search" x-model="search" autocomplete="off" spellcheck="false"
-             placeholder="Search IPO..."
-             class="glass-control h-9 w-full rounded-xl pl-8 pr-8 text-xs text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-emerald-500/50 focus:ring-2 focus:ring-emerald-500/20 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-emerald-400/50">
-      <button type="button" x-show="search.length > 0" x-cloak @click="search = ''"
-              class="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
-              aria-label="Clear search">
-        <svg viewBox="0 0 24 24" class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg>
+    <!-- Dynamic Quick Category Chips -->
+    <div x-show="categories.length > 0" x-cloak class="flex flex-wrap items-center gap-1.5 border-t border-slate-900/5 pt-3 dark:border-white/5">
+      <button type="button" @click="category = 'ALL'"
+              :class="category === 'ALL' ? 'bg-slate-900 text-white border-slate-900 dark:bg-slate-100 dark:text-slate-950 dark:border-slate-100' : 'text-slate-600 border-slate-900/10 bg-slate-900/5 hover:border-slate-900/20 dark:text-slate-400 dark:border-white/10 dark:bg-white/5 dark:hover:text-slate-200'"
+              class="inline-flex h-7 items-center rounded-lg border px-2.5 font-mono text-[11px] font-medium transition">
+        All Categories
       </button>
+      <template x-for="cat in categories" :key="cat">
+        <button type="button" @click="category = cat"
+                :class="category === cat ? 'bg-emerald-500/15 text-emerald-700 border-emerald-500/40 dark:text-emerald-300' : 'text-slate-600 border-slate-900/10 bg-slate-900/5 hover:border-slate-900/20 dark:text-slate-400 dark:border-white/10 dark:bg-white/5 dark:hover:text-slate-200'"
+                class="inline-flex h-7 items-center rounded-lg border px-2.5 font-mono text-[11px] font-medium transition"
+                x-text="cat"></button>
+      </template>
     </div>
   </section>
 
-  <!-- Equal-height 2-column floating glass card grid -->
-  <section class="grid grid-cols-1 items-stretch gap-4 md:grid-cols-2" aria-label="IPO calls list">
+  <!-- ============================================================ -->
+  <!-- Shimmer Skeleton Loader while Syncing an Empty Feed          -->
+  <!-- ============================================================ -->
+  <div x-show="syncLoading && {{ counts.ALL }} === 0" x-cloak
+       class="grid grid-cols-1 gap-4 md:grid-cols-2 min-[1440px]:grid-cols-3" aria-hidden="true">
+    {% for _ in range(3) %}
+    <div class="term-surface rounded-2xl p-5 space-y-4">
+      <div class="flex items-center justify-between gap-3">
+        <div class="flex items-center gap-3">
+          <div class="skeleton h-10 w-10 rounded-xl"></div>
+          <div class="skeleton h-5 w-36 rounded-md"></div>
+        </div>
+        <div class="skeleton h-6 w-24 rounded-full"></div>
+      </div>
+      <div class="flex gap-2">
+        <div class="skeleton h-6 w-16 rounded-full"></div>
+        <div class="skeleton h-6 w-20 rounded-full"></div>
+      </div>
+      <div class="skeleton h-14 w-full rounded-xl"></div>
+    </div>
+    {% endfor %}
+  </div>
+
+  <!-- ============================================================ -->
+  <!-- Flagship Signal Cards Grid                                   -->
+  <!-- ============================================================ -->
+  <section x-show="!(syncLoading && {{ counts.ALL }} === 0)"
+           class="grid grid-cols-1 items-stretch gap-4 md:grid-cols-2 min-[1440px]:grid-cols-3"
+           aria-label="IPO calls">
     {% for decision in decisions %}
       {% set status = decision.current_status %}
+      {% set words = decision.ipo_name.split() %}
+      {% if words|length >= 2 %}
+        {% set initials = (words[0][0] ~ words[1][0])|upper %}
+      {% else %}
+        {% set initials = decision.ipo_name[:2]|upper %}
+      {% endif %}
+
       {% if status == 'APPLY' %}
-        {% set dot_class = 'bg-emerald-500 dark:bg-emerald-400' %}
-        {% set badge_class = 'bg-emerald-500/15 text-emerald-700 ring-1 ring-inset ring-emerald-500/25 dark:bg-emerald-400/15 dark:text-emerald-300 dark:ring-emerald-400/25' %}
+        {% set card_tone = 'signal-apply' %}
+        {% set badge_tone = 'badge-apply' %}
+        {% set dot_class = 'bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.7)] dark:bg-emerald-400' %}
+        {% set avatar_class = 'bg-emerald-500/10 text-emerald-700 ring-emerald-500/25 dark:text-emerald-300' %}
+        {% set callout_class = 'term-callout-apply' %}
         {% set status_label = 'Apply' %}
       {% elif status == 'WATCH' %}
-        {% set dot_class = 'bg-amber-500 dark:bg-amber-400' %}
-        {% set badge_class = 'bg-amber-500/15 text-amber-700 ring-1 ring-inset ring-amber-500/25 dark:bg-amber-400/15 dark:text-amber-300 dark:ring-amber-400/25' %}
+        {% set card_tone = 'signal-watch' %}
+        {% set badge_tone = 'badge-watch' %}
+        {% set dot_class = 'bg-amber-500 shadow-[0_0_8px_rgba(245,158,11,0.7)] dark:bg-amber-400' %}
+        {% set avatar_class = 'bg-amber-500/10 text-amber-700 ring-amber-500/25 dark:text-amber-300' %}
+        {% set callout_class = 'term-callout-watch' %}
         {% set status_label = 'Watch' %}
       {% else %}
-        {% set dot_class = 'bg-rose-500 dark:bg-rose-400' %}
-        {% set badge_class = 'bg-rose-500/15 text-rose-700 ring-1 ring-inset ring-rose-500/25 dark:bg-rose-400/15 dark:text-rose-300 dark:ring-rose-400/25' %}
+        {% set card_tone = 'signal-avoid' %}
+        {% set badge_tone = 'badge-avoid' %}
+        {% set dot_class = 'bg-rose-500 shadow-[0_0_8px_rgba(244,63,94,0.7)] dark:bg-rose-400' %}
+        {% set avatar_class = 'bg-rose-500/10 text-rose-700 ring-rose-500/25 dark:text-rose-300' %}
+        {% set callout_class = 'term-callout-avoid' %}
         {% set status_label = 'Avoid' %}
       {% endif %}
 
       <article id="ipo-{{ decision.id }}"
                data-ipo-card
                data-status="{{ status }}"
+               data-segment="{{ decision.segment }}"
+               data-category="{{ decision.application_category or '' }}"
                data-recent="{{ '1' if decision.is_recent else '0' }}"
                data-search="{{ decision.ipo_name }} {{ decision.canonical_slug }} {{ decision.segment }} {{ decision.application_category or '' }}"
+               style="animation-delay: {{ (loop.index0 if loop.index0 < 12 else 12) * 35 }}ms"
                x-show="cardVisible($el)" x-cloak
-               class="glass-panel glass-panel-interactive flex h-full flex-col justify-between rounded-2xl p-5">
-        <div class="flex flex-col gap-3">
+               class="signal-card {{ card_tone }} flex h-full flex-col justify-between rounded-2xl p-5">
+        <div class="relative z-10 flex flex-col gap-3.5">
+          <!-- Card Header: Monogram + Title + Timestamp -->
           <div class="flex items-start justify-between gap-3">
-            <h2 class="text-[15.5px] font-semibold leading-snug tracking-[-0.01em] text-slate-900 dark:text-white">{{ decision.ipo_name }}</h2>
-            <time class="glass-chip shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-medium tabular-nums text-slate-500 dark:text-slate-400">{{ decision.last_updated_at_ist }}</time>
+            <div class="flex min-w-0 items-center gap-3">
+              <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl font-mono text-xs font-bold ring-1 ring-inset {{ avatar_class }}" aria-hidden="true">{{ initials }}</span>
+              <div class="min-w-0">
+                <h2 class="truncate text-[17.5px] font-bold leading-tight tracking-[-0.02em] text-slate-900 dark:text-slate-100 sm:text-[18.5px]" title="{{ decision.ipo_name }}">{{ decision.ipo_name }}</h2>
+                <span class="mt-0.5 block font-mono text-[10.5px] text-slate-500 dark:text-slate-500" data-relative-utc="{{ decision.last_updated_at_utc.isoformat() }}"></span>
+              </div>
+            </div>
+            <time class="term-chip shrink-0 rounded-lg px-2 py-1 font-mono text-[10.5px] font-medium tabular-nums text-slate-500 dark:text-slate-400"
+                  title="{{ decision.last_updated_at_ist }} IST">{{ decision.last_updated_at_ist }}</time>
           </div>
 
+          <!-- High-Contrast Semantic Signal Badges -->
           <div class="flex flex-wrap items-center gap-1.5">
-            <span class="inline-flex h-6 items-center gap-1.5 rounded-full px-2.5 text-[11px] font-semibold {{ badge_class }}">
-              <span class="h-1.5 w-1.5 rounded-full {{ dot_class }}" aria-hidden="true"></span>{{ status_label }}</span>
+            <span class="inline-flex h-6 items-center gap-1.5 rounded-full px-2.5 text-[10.5px] font-bold uppercase tracking-[0.06em] {{ badge_tone }}">
+              <span class="h-1.5 w-1.5 rounded-full {{ dot_class }}" aria-hidden="true"></span><span>{{ status_label }}</span></span>
             {% if decision.segment == 'MAINBOARD' %}
-              <span class="glass-chip inline-flex h-6 items-center rounded-full px-2.5 text-[11px] font-medium text-slate-600 dark:text-slate-300">Mainboard</span>
+              <span class="inline-flex h-6 items-center rounded-full border border-indigo-500/20 bg-indigo-500/10 px-2.5 font-mono text-[10.5px] font-medium text-indigo-700 dark:text-indigo-300">Mainboard</span>
             {% elif decision.segment == 'SME' %}
-              <span class="inline-flex h-6 items-center rounded-full bg-indigo-500/10 px-2.5 text-[11px] font-medium text-indigo-700 ring-1 ring-inset ring-indigo-500/20 dark:bg-indigo-400/15 dark:text-indigo-300 dark:ring-indigo-400/20">SME</span>
+              <span class="inline-flex h-6 items-center rounded-full border border-cyan-500/25 bg-cyan-500/10 px-2.5 font-mono text-[10.5px] font-medium text-cyan-700 dark:text-cyan-300">SME</span>
             {% endif %}
             {% if decision.application_category %}
-              <span class="glass-chip inline-flex h-6 items-center rounded-full px-2.5 text-[11px] font-medium text-slate-700 dark:text-slate-200">{{ decision.application_category }}</span>
+              <span class="term-chip inline-flex h-6 items-center rounded-full px-2.5 font-mono text-[10.5px] font-medium text-slate-700 dark:text-slate-300">{{ decision.application_category }}</span>
             {% endif %}
           </div>
 
-          <p class="text-[13.5px] leading-[1.62] text-slate-700 dark:text-slate-200/90">
-            {{ decision.latest_rationale }}
-          </p>
+          <!-- Editorial Signal Callout Box -->
+          <div class="term-callout {{ callout_class }} rounded-xl px-3.5 py-3">
+            <p class="text-[13.5px] leading-[1.6] text-slate-700 dark:text-slate-200">{{ decision.latest_rationale }}</p>
+          </div>
         </div>
 
+        <!-- Animated Vertical Timeline Drawer -->
         {% if decision.history %}
-        <details class="group mt-4 border-t border-slate-900/[0.06] pt-3 dark:border-white/[0.07]">
-          <summary class="flex cursor-pointer list-none items-center justify-between text-xs font-medium text-slate-500 transition hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200">
-            <span>Previous update{{ '' if decision.history_count == 1 else 's' }} ({{ decision.history_count }})</span>
-            <svg viewBox="0 0 24 24" class="h-3.5 w-3.5 transition-transform duration-200 group-open:rotate-180" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg>
-          </summary>
-          <ul class="mt-3 space-y-2.5 border-l border-slate-900/10 pl-3.5 dark:border-white/10">
-            {% for event in decision.history %}
-            <li class="text-xs leading-relaxed text-slate-500 dark:text-slate-400">
-              <div class="flex items-center gap-1.5 font-medium text-slate-700 dark:text-slate-200">
-                <span>{{ event.decision|capitalize }}</span>
-                <span class="opacity-40">·</span>
-                <span class="font-normal tabular-nums text-slate-400 dark:text-slate-500">{{ event.posted_at_ist }}</span>
-              </div>
-              <p class="mt-0.5">{{ event.rationale }}</p>
-            </li>
-            {% endfor %}
-          </ul>
-        </details>
+        <div class="relative z-10 mt-4 border-t border-slate-900/5 pt-3 dark:border-white/5">
+          <button type="button"
+                  @click="toggleTimeline({{ decision.id }})"
+                  :aria-expanded="isTimelineOpen({{ decision.id }}).toString()"
+                  class="flex w-full items-center justify-between rounded-lg py-0.5 text-xs font-medium text-slate-500 transition hover:text-slate-900 focus:outline-none dark:text-slate-400 dark:hover:text-slate-100">
+            <span class="inline-flex items-center gap-1.5">
+              <svg viewBox="0 0 24 24" class="h-3.5 w-3.5 opacity-70" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path></svg>
+              <span>Previous update{{ '' if decision.history_count == 1 else 's' }} ({{ decision.history_count }})</span>
+            </span>
+            <svg viewBox="0 0 24 24"
+                 :class="isTimelineOpen({{ decision.id }}) ? 'rotate-180' : ''"
+                 class="h-3.5 w-3.5 transition-transform duration-200"
+                 fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg>
+          </button>
+
+          <div class="timeline-collapse" :class="{ 'is-open': isTimelineOpen({{ decision.id }}) }">
+            <div class="timeline-collapse-inner">
+              <ol class="relative mt-3 ml-1.5 space-y-3 border-l border-slate-900/10 pl-4 dark:border-white/10">
+                {% for event in decision.history %}
+                  {% if event.decision == 'APPLY' %}
+                    {% set ev_dot = 'bg-emerald-500' %}
+                  {% elif event.decision == 'WATCH' %}
+                    {% set ev_dot = 'bg-amber-400' %}
+                  {% else %}
+                    {% set ev_dot = 'bg-rose-500' %}
+                  {% endif %}
+                  <li class="relative text-xs leading-relaxed text-slate-500 dark:text-slate-400">
+                    <span class="absolute -left-[21px] top-1.5 h-2 w-2 rounded-full ring-2 ring-white dark:ring-[#0E121A] {{ ev_dot }}" aria-hidden="true"></span>
+                    <div class="flex flex-wrap items-center gap-2">
+                      <span class="font-semibold text-slate-800 dark:text-slate-200">{{ event.decision|capitalize }}</span>
+                      <span class="font-mono text-[10.5px] tabular-nums text-slate-400 dark:text-slate-500">{{ event.posted_at_ist }}</span>
+                    </div>
+                    <p class="mt-0.5 text-slate-600 dark:text-slate-400">{{ event.rationale }}</p>
+                  </li>
+                {% endfor %}
+              </ol>
+            </div>
+          </div>
+        </div>
         {% endif %}
       </article>
     {% endfor %}
   </section>
 
-  <!-- Empty state -->
-  <div x-show="visibleCount === 0" x-cloak class="glass-panel rounded-2xl px-6 py-14 text-center">
+  <!-- Purposeful Fintech Empty State -->
+  <div x-show="visibleCount === 0 && !(syncLoading && {{ counts.ALL }} === 0)" x-cloak
+       class="term-surface flex flex-col items-center justify-center rounded-2xl px-6 py-16 text-center">
+    <span class="flex h-12 w-12 items-center justify-center rounded-2xl border border-slate-900/10 bg-slate-900/5 text-slate-400 dark:border-white/10 dark:bg-white/5 dark:text-slate-500" aria-hidden="true">
+      <svg viewBox="0 0 24 24" class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M3 12h4l3-7 4 14 3-7h4"></path>
+      </svg>
+    </span>
     {% if counts.ALL == 0 %}
-      <p class="text-sm font-semibold text-slate-800 dark:text-slate-100">No IPO calls yet</p>
-      <p class="mt-1.5 text-xs text-slate-500 dark:text-slate-400">Click Sync in the top right to check for the latest updates.</p>
+      <p class="mt-4 text-sm font-semibold text-slate-900 dark:text-slate-100">No IPO calls yet</p>
+      <p class="mt-1 max-w-sm text-xs leading-relaxed text-slate-500 dark:text-slate-400">Click Sync in the top right to check for the latest updates.</p>
     {% else %}
-      <p class="text-sm font-semibold text-slate-800 dark:text-slate-100">No matching calls in this view</p>
-      <button type="button" @click="tab = 'ALL'; search = ''; showOlder = true; setTimeout(() => refreshVisibleCount(), 0)"
-              class="glass-control mt-4 rounded-xl px-4 py-2 text-xs font-medium text-slate-800 transition dark:text-slate-100">
-        Show all calls
+      <p class="mt-4 text-sm font-semibold text-slate-900 dark:text-slate-100"
+         x-text="search.trim() ? 'No matching IPO calls' : (tab === 'WATCH' ? 'No IPOs on watch right now' : 'No calls match this filter')"></p>
+      <p class="mt-1 max-w-sm text-xs leading-relaxed text-slate-500 dark:text-slate-400"
+         x-text="search.trim() ? 'Try a different company name or clear your filters.' : 'Switch tabs or broaden your category filter to view other tracked IPOs.'"></p>
+      <button type="button" @click="tab = 'ALL'; category = 'ALL'; search = ''; showOlder = true; $nextTick(() => { moveTabIndicator(); refreshVisibleCount(); })"
+              class="term-control mt-5 inline-flex h-9 items-center rounded-xl px-4 text-xs font-semibold text-slate-800 dark:text-slate-100">
+        Reset filters
       </button>
     {% endif %}
   </div>
